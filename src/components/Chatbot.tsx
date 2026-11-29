@@ -1,12 +1,16 @@
+// src/components/Chatbot.tsx
 'use client';
 
 import { useState } from 'react';
-import { MessageSquare, X, Send, Bot } from 'lucide-react';
+import { MessageSquare, X, Send, Bot, ExternalLink } from 'lucide-react';
 
 interface Mensaje {
   autor: 'bot' | 'usuario';
   texto: string;
+  enlaceRastreo?: boolean;
 }
+
+const CARGOTRACK_URL = 'https://everest.cargotrack.net/m/track.asp';
 
 export default function Chatbot() {
   const [abierto, setAbierto] = useState(false);
@@ -14,11 +18,11 @@ export default function Chatbot() {
   const [mensajes, setMensajes] = useState<Mensaje[]>([
     {
       autor: 'bot',
-      texto: '¡Hola! Soy el asistente virtual de GOBOX. Puedes escribir un código de guía (ej. PKG-101) o elegir una opción:',
+      texto: '¡Hola! Soy el asistente virtual de GOBOX. ¿En qué te puedo ayudar hoy?',
     },
   ]);
 
-  const procesarMensaje = async (textoUsuario: string) => {
+  const procesarMensaje = (textoUsuario: string) => {
     if (!textoUsuario.trim()) return;
 
     const nuevosMensajes: Mensaje[] = [...mensajes, { autor: 'usuario', texto: textoUsuario }];
@@ -26,43 +30,44 @@ export default function Chatbot() {
     setInput('');
 
     const textoLimpio = textoUsuario.trim().toUpperCase();
-    const matchGuia = textoLimpio.match(/PKG-\d+/);
 
-    if (matchGuia) {
-      const codigo = matchGuia[0];
-      try {
-        const res = await fetch(`/api/rastrear?guia=${codigo}`);
-        const data = await res.json();
-        if (res.ok) {
-          setMensajes([
-            ...nuevosMensajes,
-            {
-              autor: 'bot',
-              texto: `📦 Guía ${data.codigo}: "${data.estado}" en ${data.ubicacion} (${data.actualizacion}).`,
-            },
-          ]);
-        } else {
-          setMensajes([...nuevosMensajes, { autor: 'bot', texto: data.error }]);
-        }
-      } catch {
-        setMensajes([...nuevosMensajes, { autor: 'bot', texto: 'Error al consultar el rastreador.' }]);
-      }
+    if (
+      textoLimpio.includes('RASTRE') ||
+      textoLimpio.includes('GUIA') ||
+      textoLimpio.includes('GUÍA') ||
+      textoLimpio.includes('PAQUETE') ||
+      textoLimpio.includes('TRACK') ||
+      /\d{3,}/.test(textoLimpio)
+    ) {
+      setTimeout(() => {
+        setMensajes([
+          ...nuevosMensajes,
+          {
+            autor: 'bot',
+            texto: 'Puedes consultar el estado en tiempo real de tu envío directamente en nuestro portal oficial de rastreo:',
+            enlaceRastreo: true,
+          },
+        ]);
+      }, 300);
       return;
     }
 
-    let respuesta = 'No entendí bien tu consulta. Puedes escribir tu número de guía (ej. PKG-101) o escribirnos a WhatsApp al +505 89078405.';
+    let respuesta =
+      'Puedo ayudarte con tarifas, horarios o el rastreo de tu paquete. También puedes escribirnos por WhatsApp al +505 89078405.';
 
     if (textoLimpio.includes('TARIFA') || textoLimpio.includes('PRECIO') || textoLimpio.includes('COTIZAR')) {
-      respuesta = 'Nuestras tarifas locales inician desde $3.50 USD (paquetes hasta 5 lb). Para envíos departamentales van desde $6.00 USD.';
+      respuesta =
+        'Nuestras tarifas locales inician desde $3.50 USD (paquetes hasta 5 lb) y envíos departamentales desde $6.00 USD.';
     } else if (textoLimpio.includes('HORARIO') || textoLimpio.includes('UBICACION')) {
-      respuesta = 'Atendemos de Lunes a Viernes de 8:00 AM a 6:00 PM y Sábados de 8:00 AM a 2:00 PM.';
+      respuesta =
+        'Atendemos de Lunes a Viernes de 8:00 AM a 6:00 PM y Sábados de 8:00 AM a 2:00 PM.';
     } else if (textoLimpio.includes('ASESOR') || textoLimpio.includes('WHATSAPP')) {
-      respuesta = 'Puedes escribirnos directo a nuestro WhatsApp: +505 89078405.';
+      respuesta = 'Escríbenos directo a nuestro WhatsApp oficial: +505 89078405.';
     }
 
     setTimeout(() => {
       setMensajes([...nuevosMensajes, { autor: 'bot', texto: respuesta }]);
-    }, 350);
+    }, 300);
   };
 
   return (
@@ -97,13 +102,24 @@ export default function Chatbot() {
                     : 'bg-white border border-slate-200 text-slate-700 rounded-bl-none shadow-sm'
                 }`}
               >
-                {m.texto}
+                <p>{m.texto}</p>
+                {m.enlaceRastreo && (
+                  <a
+                    href={CARGOTRACK_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2 inline-flex items-center gap-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition"
+                  >
+                    <span>Ir a Rastreo CargoTrack</span>
+                    <ExternalLink className="w-3.5 h-3.5 text-orange-400" />
+                  </a>
+                )}
               </div>
             ))}
           </div>
 
           <div className="px-3 py-2 bg-slate-100 flex gap-1.5 overflow-x-auto border-t border-slate-200">
-            {['Tarifas', 'Horarios', 'PKG-101'].map((opcion) => (
+            {['Rastrear paquete', 'Tarifas', 'Horarios'].map((opcion) => (
               <button
                 key={opcion}
                 onClick={() => procesarMensaje(opcion)}
