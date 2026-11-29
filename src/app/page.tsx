@@ -1,3 +1,4 @@
+// src/app/page.tsx
 import Link from 'next/link';
 import {
   Search,
@@ -12,6 +13,7 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import LogoCLG from '@/components/LogoCLG';
+import { crearEnlaceWhatsApp } from '@/config/agencia';
 
 export default function HomePage() {
   return (
@@ -54,7 +56,7 @@ export default function HomePage() {
                 </Link>
 
                 <a
-                  href="https://wa.me/50589078405?text=Hola%20Connect%20Log%C3%ADstica%20Global,%20me%20gustar%C3%ADa%20cotizar%20un%20env%C3%ADo"
+                  href={crearEnlaceWhatsApp('Hola Connect Logística Global, me gustaría cotizar un envío.')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3.5 rounded-xl shadow-md transition"
@@ -128,7 +130,7 @@ export default function HomePage() {
               <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
             </h3>
             <p className="text-sm text-slate-600 mt-1.5">
-              Calcula tarifas estimadas según peso, modalidad y destino.
+              Calcula tarifas estimadas según país, peso, modalidad y destino.
             </p>
           </Link>
 
@@ -144,7 +146,7 @@ export default function HomePage() {
               <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
             </h3>
             <p className="text-sm text-slate-600 mt-1.5">
-              Ubica nuestras oficinas y horarios de atención en el mapa.
+              Consulta nuestras direcciones aéreas y marítimas por país.
             </p>
           </Link>
 

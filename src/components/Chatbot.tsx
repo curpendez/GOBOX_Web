@@ -1,8 +1,10 @@
+// src/components/Chatbot.tsx
 'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
 import { MessageSquare, X, Send, Bot, ArrowRight } from 'lucide-react';
+import { WHATSAPP_DISPLAY } from '@/config/agencia';
 
 interface Mensaje {
   autor: 'bot' | 'usuario';
@@ -55,8 +57,7 @@ export default function Chatbot() {
       return;
     }
 
-    let respuesta =
-      'Puedo ayudarte con tarifas, horarios o el rastreo de tu envío. También puedes escribirnos por WhatsApp al +505 89078405.';
+    let respuesta = `Puedo ayudarte con tarifas, horarios o el rastreo de tu envío. También puedes escribirnos por WhatsApp al ${WHATSAPP_DISPLAY}.`;
 
     if (
       textoLimpio.includes('TARIFA') ||
@@ -64,19 +65,20 @@ export default function Chatbot() {
       textoLimpio.includes('COTIZAR')
     ) {
       respuesta =
-        'Nuestras tarifas locales inician desde $3.50 USD (paquetes hasta 5 lb) y envíos departamentales desde $6.00 USD. También gestionamos cargas aéreas y marítimas internacionales.';
+        'Nuestras tarifas aéreas desde EE. UU. inician en $7.50/lb y marítimas en $3.00/lb. Envíos locales desde $3.50 USD. También gestionamos importaciones desde China.';
     } else if (
       textoLimpio.includes('HORARIO') ||
-      textoLimpio.includes('UBICACION')
+      textoLimpio.includes('UBICACION') ||
+      textoLimpio.includes('DIRECCION') ||
+      textoLimpio.includes('DIRECCIÓN')
     ) {
       respuesta =
-        'Atendemos de Lunes a Viernes de 8:00 AM a 6:00 PM y Sábados de 8:00 AM a 2:00 PM en nuestras sucursales de Managua.';
+        'Consulta nuestras direcciones aéreas y marítimas en Estados Unidos y China en la sección "Puntos de Recepción".';
     } else if (
       textoLimpio.includes('ASESOR') ||
       textoLimpio.includes('WHATSAPP')
     ) {
-      respuesta =
-        'Escríbenos directo a nuestro WhatsApp oficial de Connect Logística Global: +505 89078405.';
+      respuesta = `Escríbenos directo a nuestro WhatsApp oficial de Connect Logística Global: ${WHATSAPP_DISPLAY}.`;
     }
 
     setTimeout(() => {
@@ -137,7 +139,7 @@ export default function Chatbot() {
           </div>
 
           <div className="px-3 py-2 bg-slate-100 flex gap-1.5 overflow-x-auto border-t border-slate-200">
-            {['Rastrear paquete', 'Tarifas', 'Horarios'].map((opcion) => (
+            {['Rastrear paquete', 'Tarifas', 'Direcciones'].map((opcion) => (
               <button
                 key={opcion}
                 onClick={() => procesarMensaje(opcion)}

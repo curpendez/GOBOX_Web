@@ -1,9 +1,11 @@
+// src/app/layout.tsx
 import type { Metadata } from 'next';
 import './globals.css';
 import Navbar from '@/components/Navbar';
 import Chatbot from '@/components/Chatbot';
 import LogoCLG from '@/components/LogoCLG';
 import { AuthProvider } from '@/context/AuthContext';
+import { WHATSAPP_DISPLAY } from '@/config/agencia';
 
 export const metadata: Metadata = {
   title: 'Connect Logística Global | Agencia de Envíos',
@@ -39,7 +41,7 @@ export default function RootLayout({
                 </div>
               </div>
               <div className="text-center sm:text-right space-y-1 text-blue-200">
-                <p>Instagram: @connectlogistica.ni • WhatsApp: +505 89078405</p>
+                <p>Instagram: @connectlogistica.ni • WhatsApp: {WHATSAPP_DISPLAY}</p>
                 <p className="text-blue-400">
                   © {new Date().getFullYear()} Connect Logística Global. Todos los derechos reservados.
                 </p>

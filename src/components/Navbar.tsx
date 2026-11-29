@@ -1,3 +1,4 @@
+// src/components/Navbar.tsx
 'use client';
 
 import { useState } from 'react';
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import LogoCLG from '@/components/LogoCLG';
+import { WHATSAPP_DISPLAY, crearEnlaceWhatsApp } from '@/config/agencia';
 
 export default function Navbar() {
   const [drawerAbierto, setDrawerAbierto] = useState(false);
@@ -62,13 +64,13 @@ export default function Navbar() {
           {/* Derecha: Acceso directo WhatsApp */}
           <div className="flex items-center gap-2">
             <a
-              href="https://wa.me/50589078405?text=Hola%20Connect%20Log%C3%ADstica%20Global,%20necesito%20informaci%C3%B3n%20sobre%20un%20env%C3%ADo"
+              href={crearEnlaceWhatsApp('Hola Connect Logística Global, necesito información sobre un envío.')}
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-sm transition"
             >
               <MessageCircle className="w-4 h-4" />
-              <span className="hidden md:inline">+505 89078405</span>
+              <span className="hidden md:inline">{WHATSAPP_DISPLAY}</span>
               <span className="md:hidden">WhatsApp</span>
             </a>
           </div>
@@ -169,13 +171,13 @@ export default function Navbar() {
               )}
 
               <a
-                href="https://wa.me/50589078405?text=Hola%20Connect%20Log%C3%ADstica%20Global,%20quisiera%20hacer%20una%20consulta"
+                href={crearEnlaceWhatsApp('Hola Connect Logística Global, quisiera hacer una consulta.')}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center justify-center gap-2 w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 rounded-xl shadow-sm transition"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>WhatsApp +505 89078405</span>
+                <span>WhatsApp {WHATSAPP_DISPLAY}</span>
               </a>
             </div>
           </aside>

@@ -1,4 +1,6 @@
+// src/app/contacto/page.tsx
 import { MessageCircle, Mail, Instagram, PhoneCall } from 'lucide-react';
+import { WHATSAPP_DISPLAY, crearEnlaceWhatsApp } from '@/config/agencia';
 
 export default function ContactoPage() {
   return (
@@ -16,14 +18,14 @@ export default function ContactoPage() {
 
         <div className="grid sm:grid-cols-3 gap-4">
           <a
-            href="https://wa.me/50589078405?text=Hola%20Connect%20Log%C3%ADstica%20Global,%20necesito%20ayuda"
+            href={crearEnlaceWhatsApp('Hola Connect Logística Global, necesito ayuda con un envío.')}
             target="_blank"
             rel="noopener noreferrer"
             className="p-5 rounded-2xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-50 transition space-y-2"
           >
             <MessageCircle className="w-7 h-7 text-emerald-600" />
             <h2 className="font-bold text-slate-900">WhatsApp Oficial</h2>
-            <p className="text-sm font-semibold text-emerald-700">+505 89078405</p>
+            <p className="text-sm font-semibold text-emerald-700">{WHATSAPP_DISPLAY}</p>
             <p className="text-xs text-slate-600">Atención directa e inmediata.</p>
           </a>
 
