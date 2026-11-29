@@ -3,22 +3,18 @@ import Link from 'next/link';
 import {
   Search,
   Calculator,
-  MapPin,
-  PhoneCall,
-  Megaphone,
   Plane,
   Ship,
   Truck,
-  ShieldCheck,
-  ArrowRight,
   MessageCircle,
 } from 'lucide-react';
 import LogoCLG from '@/components/LogoCLG';
+import SeccionNovedades from '@/components/SeccionNovedades';
 
 export default function HomePage() {
   return (
-    <div className="space-y-14 pb-12">
-      {/* Portada principal */}
+    <div className="space-y-12 pb-14">
+      {/* Portada principal azul */}
       <section className="relative overflow-hidden bg-gradient-to-br from-blue-950 via-blue-900 to-blue-800 text-white">
         <div className="absolute inset-0 opacity-15 bg-[radial-gradient(circle_at_top_right,_var(--tw-gradient-stops))] from-sky-300 via-transparent to-transparent" />
 
@@ -97,131 +93,8 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Accesos directos a funcionalidades */}
-      <section className="max-w-7xl mx-auto px-4">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-5">
-          <Link
-            href="/rastreo"
-            className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-300 transition group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center mb-4 group-hover:bg-blue-900 group-hover:text-white transition">
-              <Search className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-lg flex items-center justify-between">
-              <span>Rastreo en Línea</span>
-              <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
-            </h3>
-            <p className="text-sm text-slate-600 mt-1.5">
-              Consulta el estado y recorrido de tu número de guía al instante.
-            </p>
-          </Link>
-
-          <Link
-            href="/cotizar"
-            className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-300 transition group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center mb-4 group-hover:bg-blue-900 group-hover:text-white transition">
-              <Calculator className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-lg flex items-center justify-between">
-              <span>Cotizador</span>
-              <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
-            </h3>
-            <p className="text-sm text-slate-600 mt-1.5">
-              Calcula tarifas estimadas según país, peso, modalidad y destino.
-            </p>
-          </Link>
-
-          <Link
-            href="/puntos"
-            className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-300 transition group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center mb-4 group-hover:bg-blue-900 group-hover:text-white transition">
-              <MapPin className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-lg flex items-center justify-between">
-              <span>Recepción</span>
-              <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
-            </h3>
-            <p className="text-sm text-slate-600 mt-1.5">
-              Consulta nuestras direcciones aéreas y marítimas por país.
-            </p>
-          </Link>
-
-          <Link
-            href="/novedades"
-            className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-300 transition group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center mb-4 group-hover:bg-blue-900 group-hover:text-white transition">
-              <Megaphone className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-lg flex items-center justify-between">
-              <span>Novedades</span>
-              <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
-            </h3>
-            <p className="text-sm text-slate-600 mt-1.5">
-              Entérate de nuestras ofertas, descuentos y noticias recientes.
-            </p>
-          </Link>
-
-          <Link
-            href="/contacto"
-            className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-300 transition group"
-          >
-            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center mb-4 group-hover:bg-blue-900 group-hover:text-white transition">
-              <PhoneCall className="w-6 h-6" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-lg flex items-center justify-between">
-              <span>Contactar</span>
-              <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
-            </h3>
-            <p className="text-sm text-slate-600 mt-1.5">
-              Solicita información general o inicia tu cotización personalizada.
-            </p>
-          </Link>
-        </div>
-      </section>
-
-      {/* Beneficios */}
-      <section className="max-w-7xl mx-auto px-4">
-        <div className="bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 shadow-sm grid md:grid-cols-3 gap-8">
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-2xl bg-blue-50 text-blue-900 shrink-0">
-              <Plane className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="font-bold text-slate-900">Importación Aérea y Marítima</h4>
-              <p className="text-sm text-slate-600 mt-1">
-                Recibimos tus compras y cargas internacionales con salidas semanales frecuentes hacia Nicaragua.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-2xl bg-blue-50 text-blue-900 shrink-0">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="font-bold text-slate-900">Manejo Seguro y Confiable</h4>
-              <p className="text-sm text-slate-600 mt-1">
-                Resguardo cuidadoso de tus paquetes desde la recepción en origen hasta la entrega final.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-4">
-            <div className="p-3 rounded-2xl bg-blue-50 text-blue-900 shrink-0">
-              <Truck className="w-6 h-6" />
-            </div>
-            <div>
-              <h4 className="font-bold text-slate-900">Entregas en Todo el País</h4>
-              <p className="text-sm text-slate-600 mt-1">
-                Retiro en sucursal o envío directo hasta la puerta de tu casa u oficina.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* Sección vinculada de Novedades */}
+      <SeccionNovedades />
     </div>
   );
 }

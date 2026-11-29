@@ -1,101 +1,10 @@
 // src/app/novedades/page.tsx
-import Link from 'next/link';
-import { Megaphone, Tag, Calendar, ArrowRight, Sparkles } from 'lucide-react';
-import { NOVEDADES_AGENCIA, NovedadItem } from '@/config/novedades';
-
-const estilosCategoria: Record<NovedadItem['categoria'], string> = {
-  Oferta: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-  Descuento: 'bg-sky-100 text-blue-900 border-sky-200',
-  Aviso: 'bg-amber-100 text-amber-900 border-amber-200',
-  Noticia: 'bg-blue-100 text-blue-900 border-blue-200',
-};
+import SeccionNovedades from '@/components/SeccionNovedades';
 
 export default function NovedadesPage() {
   return (
-    <div className="max-w-5xl mx-auto px-4 py-10 space-y-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2.5">
-            <Megaphone className="w-8 h-8 text-blue-800" />
-            Novedades y Ofertas
-          </h1>
-          <p className="text-slate-600 text-sm mt-1">
-            Entérate de nuestros descuentos, promociones especiales, salidas y noticias de Connect Logística Global.
-          </p>
-        </div>
-
-        <Link
-          href="/cotizar"
-          className="inline-flex items-center gap-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-sm transition self-start sm:self-auto"
-        >
-          <span>Cotizar envío ahora</span>
-          <ArrowRight className="w-4 h-4 text-sky-300" />
-        </Link>
-      </div>
-
-      <div className="grid md:grid-cols-2 gap-6">
-        {NOVEDADES_AGENCIA.map((item) => (
-          <article
-            key={item.id}
-            className={`bg-white p-6 rounded-2xl border shadow-sm flex flex-col justify-between space-y-4 ${
-              item.destacada
-                ? 'border-blue-300 ring-2 ring-blue-900/10 md:col-span-2'
-                : 'border-slate-200'
-            }`}
-          >
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border ${
-                    estilosCategoria[item.categoria]
-                  }`}
-                >
-                  {item.destacada ? (
-                    <Sparkles className="w-3.5 h-3.5" />
-                  ) : (
-                    <Tag className="w-3.5 h-3.5" />
-                  )}
-                  <span>{item.categoria}</span>
-                </span>
-
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-400">
-                  <Calendar className="w-3.5 h-3.5" />
-                  <span>{item.fecha}</span>
-                </span>
-              </div>
-
-              <h2 className="text-xl font-extrabold text-slate-900">
-                {item.titulo}
-              </h2>
-
-              <p className="text-sm font-semibold text-blue-900">
-                {item.resumen}
-              </p>
-
-              <p className="text-sm text-slate-600 leading-relaxed">
-                {item.detalle}
-              </p>
-            </div>
-
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-              <Link
-                href="/cotizar"
-                className="text-xs font-bold text-blue-800 hover:text-blue-600 inline-flex items-center gap-1"
-              >
-                <span>Aprovechar en el cotizador</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-
-              <Link
-                href="/contacto"
-                className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-              >
-                Consultar detalles
-              </Link>
-            </div>
-          </article>
-        ))}
-      </div>
+    <div className="py-10">
+      <SeccionNovedades />
     </div>
   );
 }
