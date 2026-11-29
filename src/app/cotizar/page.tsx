@@ -2,18 +2,47 @@
 'use client';
 
 import { useState } from 'react';
-import { Calculator, MessageCircle, Globe, Home } from 'lucide-react';
+import { Calculator, MessageCircle, Globe, Home, User } from 'lucide-react';
 import { PAISES_RECEPCION, crearEnlaceWhatsApp } from '@/config/agencia';
+import {
+  DEPARTAMENTOS_NICARAGUA,
+  DISTRITOS_MANAGUA,
+  LISTA_DEPARTAMENTOS,
+} from '@/config/nicaragua';
 
 export default function CotizarPage() {
+  const [nombreCliente, setNombreCliente] = useState('');
   const [paisOrigenId, setPaisOrigenId] = useState<string>(PAISES_RECEPCION[0].id);
   const [modalidad, setModalidad] = useState<'aereo' | 'maritimo'>('aereo');
   const [peso, setPeso] = useState('1');
-  const [destino, setDestino] = useState('Managua');
+
+  const [departamento, setDepartamento] = useState<string>('Managua');
+  const [municipio, setMunicipio] = useState<string>('Managua');
+  const [distrito, setDistrito] = useState<string>(DISTRITOS_MANAGUA[0]);
   const [envioDomicilio, setEnvioDomicilio] = useState(false);
 
   const paisOrigen =
     PAISES_RECEPCION.find((p) => p.id === paisOrigenId) || PAISES_RECEPCION[0];
+
+  const municipiosDisponibles = DEPARTAMENTOS_NICARAGUA[departamento] || [];
+  const mostrarDistrito = departamento === 'Managua' && municipio === 'Managua';
+
+  const manejarCambioDepartamento = (nuevoDepto: string) => {
+    setDepartamento(nuevoDepto);
+    const listaMunicipios = DEPARTAMENTOS_NICARAGUA[nuevoDepto] || [];
+    const primerMunicipio = listaMunicipios[0] || '';
+    setMunicipio(primerMunicipio);
+    if (nuevoDepto === 'Managua' && primerMunicipio === 'Managua') {
+      setDistrito(DISTRITOS_MANAGUA[0]);
+    }
+  };
+
+  const manejarCambioMunicipio = (nuevoMunicipio: string) => {
+    setMunicipio(nuevoMunicipio);
+    if (departamento === 'Managua' && nuevoMunicipio === 'Managua') {
+      setDistrito(DISTRITOS_MANAGUA[0]);
+    }
+  };
 
   const calcularTarifa = () => {
     const libras = Math.max(0, parseFloat(peso) || 0);
@@ -24,25 +53,31 @@ export default function CotizarPage() {
   };
 
   const total = calcularTarifa();
-  const esFueraDeManagua = destino !== 'Managua';
+  const esFueraDeManagua = departamento !== 'Managua' || municipio !== 'Managua';
   const requiereAcordar = envioDomicilio || esFueraDeManagua;
+
+  const ubicacionCompleta = mostrarDistrito
+    ? `${municipio} (${distrito}), ${departamento}`
+    : `${municipio}, ${departamento}`;
 
   const etiquetaExtra = esFueraDeManagua
     ? envioDomicilio
-      ? '+ envío a casa en departamento (a acordar)'
-      : `+ envío a ${destino} (a acordar)`
+      ? `+ envío a casa en ${municipio}, ${departamento} (a acordar)`
+      : `+ envío a ${municipio}, ${departamento} (a acordar)`
     : '+ envío a domicilio (a acordar)';
 
   const textoEntrega = esFueraDeManagua
-    ? `${envioDomicilio ? 'Envío a su casa' : 'Envío a departamento'} en ${destino} — costo de entrega a acordar`
+    ? `${envioDomicilio ? 'Envío a su casa' : 'Envío a destino'} en ${ubicacionCompleta} — costo de entrega a acordar`
     : envioDomicilio
-      ? 'Envío a su casa en Managua — costo de entrega a acordar'
-      : 'Retiro en sucursal Managua';
+      ? `Envío a su casa en ${ubicacionCompleta} — costo de entrega a acordar`
+      : `Retiro en sucursal (${ubicacionCompleta})`;
+
+  const lineaNombre = nombreCliente.trim() ? `• Cliente: ${nombreCliente.trim()}\n` : '';
 
   const textoCotizacion =
     total !== null
-      ? `Hola Connect Logística Global, solicito cotización:\n• Origen: ${paisOrigen.nombre}\n• Modalidad: ${modalidad === 'aereo' ? 'Aéreo' : 'Marítimo'}\n• Peso estimado: ${peso || '0'} lb\n• Entrega: ${textoEntrega}\n• Estimado flete: $${total} USD${requiereAcordar ? ` ${etiquetaExtra}` : ''}`
-      : `Hola Connect Logística Global, solicito tarifa personalizada para envío:\n• Origen: ${paisOrigen.nombre}\n• Modalidad: ${modalidad === 'aereo' ? 'Aéreo' : 'Marítimo'}\n• Peso estimado: ${peso || '0'} lb\n• Entrega: ${textoEntrega}`;
+      ? `Hola Connect Logística Global, solicito cotización:\n${lineaNombre}• Origen: ${paisOrigen.nombre}\n• Modalidad: ${modalidad === 'aereo' ? 'Aéreo' : 'Marítimo'}\n• Peso estimado: ${peso || '0'} lb\n• Destino: ${ubicacionCompleta}\n• Entrega: ${textoEntrega}\n• Estimado flete: $${total} USD${requiereAcordar ? ` ${etiquetaExtra}` : ''}`
+      : `Hola Connect Logística Global, solicito tarifa personalizada para envío:\n${lineaNombre}• Origen: ${paisOrigen.nombre}\n• Modalidad: ${modalidad === 'aereo' ? 'Aéreo' : 'Marítimo'}\n• Peso estimado: ${peso || '0'} lb\n• Destino: ${ubicacionCompleta}\n• Entrega: ${textoEntrega}`;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
@@ -54,7 +89,7 @@ export default function CotizarPage() {
               Cotizador de Envíos
             </h1>
             <p className="text-slate-600 text-sm mt-1">
-              Selecciona el país de origen, modalidad y peso estimado de tu paquete.
+              Completa tus datos, país de origen, modalidad y destino en Nicaragua.
             </p>
           </div>
 
@@ -77,7 +112,39 @@ export default function CotizarPage() {
           </div>
         </div>
 
-        {/* Solo modalidades Aéreo y Marítimo */}
+        {/* Nombre y Peso estimado */}
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5 flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-blue-800" />
+              <span>Tu nombre</span>
+            </label>
+            <input
+              type="text"
+              value={nombreCliente}
+              onChange={(e) => setNombreCliente(e.target.value)}
+              placeholder="Ej. Carlos Peña"
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-700 text-slate-900 font-semibold"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+              Peso estimado (Libras exactas)
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={peso}
+              onChange={(e) => setPeso(e.target.value)}
+              placeholder="Ej. 1.5"
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-700 text-slate-900 font-semibold"
+            />
+          </div>
+        </div>
+
+        {/* Modalidades Aéreo y Marítimo */}
         <div className="grid sm:grid-cols-2 gap-3">
           {[
             {
@@ -113,38 +180,60 @@ export default function CotizarPage() {
           ))}
         </div>
 
-        <div className="grid sm:grid-cols-2 gap-4">
+        {/* Selectores en cascada: Departamento -> Municipio -> Distrito */}
+        <div className={`grid gap-4 ${mostrarDistrito ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
-              Peso estimado (Libras exactas)
+              Departamento
             </label>
-            <input
-              type="number"
-              min="0"
-              step="any"
-              value={peso}
-              onChange={(e) => setPeso(e.target.value)}
-              placeholder="Ej. 1.5"
-              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-700 text-slate-900 font-semibold"
-            />
+            <select
+              value={departamento}
+              onChange={(e) => manejarCambioDepartamento(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-700 text-slate-900 font-semibold bg-white cursor-pointer"
+            >
+              {LISTA_DEPARTAMENTOS.map((depto) => (
+                <option key={depto} value={depto}>
+                  {depto}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
-              Ciudad / Departamento
+              Municipio
             </label>
             <select
-              value={destino}
-              onChange={(e) => setDestino(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-700 text-slate-900 font-semibold bg-white"
+              value={municipio}
+              onChange={(e) => manejarCambioMunicipio(e.target.value)}
+              className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:border-blue-700 text-slate-900 font-semibold bg-white cursor-pointer"
             >
-              <option value="Managua">Managua</option>
-              <option value="León / Chinandega">León / Chinandega</option>
-              <option value="Masaya / Granada">Masaya / Granada</option>
-              <option value="Estelí / Matagalpa">Estelí / Matagalpa</option>
-              <option value="Otros Departamentos">Otros Departamentos</option>
+              {municipiosDisponibles.map((mun) => (
+                <option key={mun} value={mun}>
+                  {mun}
+                </option>
+              ))}
             </select>
           </div>
+
+          {mostrarDistrito && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                Distrito (Managua)
+              </label>
+              <select
+                value={distrito}
+                onChange={(e) => setDistrito(e.target.value)}
+                className="w-full px-4 py-3 rounded-xl border border-blue-300 focus:outline-none focus:border-blue-700 text-slate-900 font-semibold bg-blue-50/40 cursor-pointer"
+              >
+                {DISTRITOS_MANAGUA.map((dist) => (
+                  <option key={dist} value={dist}>
+                    {dist}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Casilla: Envío a su casa */}

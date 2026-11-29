@@ -12,13 +12,14 @@ import {
   Calculator,
   MapPin,
   PhoneCall,
+  Megaphone,
   User,
   LogOut,
   MessageCircle,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import LogoCLG from '@/components/LogoCLG';
-import { WHATSAPP_DISPLAY, crearEnlaceWhatsApp } from '@/config/agencia';
+import { WHATSAPP_DISPLAY } from '@/config/agencia';
 
 export default function Navbar() {
   const [drawerAbierto, setDrawerAbierto] = useState(false);
@@ -30,7 +31,8 @@ export default function Navbar() {
     { href: '/rastreo', label: 'Rastrear Paquete', icon: Search },
     { href: '/cotizar', label: 'Cotizar Envío', icon: Calculator },
     { href: '/puntos', label: 'Puntos de Recepción', icon: MapPin },
-    { href: '/contacto', label: 'Contáctanos', icon: PhoneCall },
+    { href: '/novedades', label: 'Novedades', icon: Megaphone },
+    { href: '/contacto', label: 'Contactar', icon: PhoneCall },
   ];
 
   return (
@@ -61,18 +63,16 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* Derecha: Acceso directo WhatsApp */}
+          {/* Derecha: Acceso directo a pantalla de Contactar */}
           <div className="flex items-center gap-2">
-            <a
-              href={crearEnlaceWhatsApp('Hola Connect Logística Global, necesito información sobre un envío.')}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/contacto"
               className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl shadow-sm transition"
             >
               <MessageCircle className="w-4 h-4" />
-              <span className="hidden md:inline">{WHATSAPP_DISPLAY}</span>
-              <span className="md:hidden">WhatsApp</span>
-            </a>
+              <span className="hidden md:inline">Contactar • {WHATSAPP_DISPLAY}</span>
+              <span className="md:hidden">Contactar</span>
+            </Link>
           </div>
         </div>
       </header>
@@ -136,7 +136,7 @@ export default function Navbar() {
               </nav>
             </div>
 
-            {/* Pie del drawer: Acceso clientes + WhatsApp */}
+            {/* Pie del drawer: Acceso clientes + Contactar */}
             <div className="p-4 border-t border-slate-200 space-y-3 bg-slate-50">
               {usuario ? (
                 <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center justify-between">
@@ -170,15 +170,14 @@ export default function Navbar() {
                 </Link>
               )}
 
-              <a
-                href={crearEnlaceWhatsApp('Hola Connect Logística Global, quisiera hacer una consulta.')}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/contacto"
+                onClick={() => setDrawerAbierto(false)}
                 className="flex items-center justify-center gap-2 w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 rounded-xl shadow-sm transition"
               >
                 <MessageCircle className="w-4 h-4" />
-                <span>WhatsApp {WHATSAPP_DISPLAY}</span>
-              </a>
+                <span>Contactar ({WHATSAPP_DISPLAY})</span>
+              </Link>
             </div>
           </aside>
         </div>

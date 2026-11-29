@@ -5,6 +5,7 @@ import {
   Calculator,
   MapPin,
   PhoneCall,
+  Megaphone,
   Plane,
   Ship,
   Truck,
@@ -13,7 +14,6 @@ import {
   MessageCircle,
 } from 'lucide-react';
 import LogoCLG from '@/components/LogoCLG';
-import { crearEnlaceWhatsApp } from '@/config/agencia';
 
 export default function HomePage() {
   return (
@@ -55,15 +55,13 @@ export default function HomePage() {
                   <span>Cotizar Envío</span>
                 </Link>
 
-                <a
-                  href={crearEnlaceWhatsApp('Hola Connect Logística Global, me gustaría cotizar un envío.')}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  href="/contacto"
                   className="w-full sm:w-auto flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3.5 rounded-xl shadow-md transition"
                 >
                   <MessageCircle className="w-5 h-5" />
-                  <span>WhatsApp Directo</span>
-                </a>
+                  <span>Contactar</span>
+                </Link>
               </div>
             </div>
 
@@ -101,7 +99,7 @@ export default function HomePage() {
 
       {/* Accesos directos a funcionalidades */}
       <section className="max-w-7xl mx-auto px-4">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-5">
           <Link
             href="/rastreo"
             className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-300 transition group"
@@ -126,7 +124,7 @@ export default function HomePage() {
               <Calculator className="w-6 h-6" />
             </div>
             <h3 className="font-bold text-slate-900 text-lg flex items-center justify-between">
-              <span>Cotizador de Envíos</span>
+              <span>Cotizador</span>
               <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
             </h3>
             <p className="text-sm text-slate-600 mt-1.5">
@@ -142,11 +140,27 @@ export default function HomePage() {
               <MapPin className="w-6 h-6" />
             </div>
             <h3 className="font-bold text-slate-900 text-lg flex items-center justify-between">
-              <span>Puntos de Recepción</span>
+              <span>Recepción</span>
               <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
             </h3>
             <p className="text-sm text-slate-600 mt-1.5">
               Consulta nuestras direcciones aéreas y marítimas por país.
+            </p>
+          </Link>
+
+          <Link
+            href="/novedades"
+            className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-blue-300 transition group"
+          >
+            <div className="w-12 h-12 rounded-xl bg-blue-50 text-blue-900 flex items-center justify-center mb-4 group-hover:bg-blue-900 group-hover:text-white transition">
+              <Megaphone className="w-6 h-6" />
+            </div>
+            <h3 className="font-bold text-slate-900 text-lg flex items-center justify-between">
+              <span>Novedades</span>
+              <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
+            </h3>
+            <p className="text-sm text-slate-600 mt-1.5">
+              Entérate de nuestras ofertas, descuentos y noticias recientes.
             </p>
           </Link>
 
@@ -158,11 +172,11 @@ export default function HomePage() {
               <PhoneCall className="w-6 h-6" />
             </div>
             <h3 className="font-bold text-slate-900 text-lg flex items-center justify-between">
-              <span>Atención Directa</span>
+              <span>Contactar</span>
               <ArrowRight className="w-4 h-4 text-blue-700 group-hover:translate-x-1 transition" />
             </h3>
             <p className="text-sm text-slate-600 mt-1.5">
-              Contáctanos por WhatsApp, correo electrónico o redes sociales.
+              Solicita información general o inicia tu cotización personalizada.
             </p>
           </Link>
         </div>
