@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect } from 'react';
 
 interface Usuario {
   nombre: string;
@@ -9,29 +9,43 @@ interface Usuario {
 
 interface AuthContextType {
   usuario: Usuario | null;
-  login: (email: string) => void;
-  logout: () => void;
+  iniciarSesion: (nombre: string, email: string) => void;
+  cerrarSesion: () => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
   usuario: null,
-  login: () => {},
-  logout: () => {},
+  iniciarSesion: () => {},
+  cerrarSesion: () => {},
 });
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
 
-  const login = (email: string) => {
-    setUsuario({ nombre: email.split('@')[0], email });
+  useEffect(() => {
+    const guardado = localStorage.getItem('clg_usuario');
+    if (guardado) {
+      try {
+        setUsuario(JSON.parse(guardado));
+      } catch {
+        localStorage.removeItem('clg_usuario');
+      }
+    }
+  }, []);
+
+  const iniciarSesion = (nombre: string, email: string) => {
+    const nuevo = { nombre, email };
+    setUsuario(nuevo);
+    localStorage.setItem('clg_usuario', JSON.stringify(nuevo));
   };
 
-  const logout = () => {
+  const cerrarSesion = () => {
     setUsuario(null);
+    localStorage.removeItem('clg_usuario');
   };
 
   return (
-    <AuthContext.Provider value={{ usuario, login, logout }}>
+    <AuthContext.Provider value={{ usuario, iniciarSesion, cerrarSesion }}>
       {children}
     </AuthContext.Provider>
   );

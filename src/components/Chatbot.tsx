@@ -1,8 +1,8 @@
-// src/components/Chatbot.tsx
 'use client';
 
 import { useState } from 'react';
-import { MessageSquare, X, Send, Bot, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
+import { MessageSquare, X, Send, Bot, ArrowRight } from 'lucide-react';
 
 interface Mensaje {
   autor: 'bot' | 'usuario';
@@ -10,22 +10,24 @@ interface Mensaje {
   enlaceRastreo?: boolean;
 }
 
-const CARGOTRACK_URL = 'https://everest.cargotrack.net/m/track.asp';
-
 export default function Chatbot() {
   const [abierto, setAbierto] = useState(false);
   const [input, setInput] = useState('');
   const [mensajes, setMensajes] = useState<Mensaje[]>([
     {
       autor: 'bot',
-      texto: '¡Hola! Soy el asistente virtual de GOBOX. ¿En qué te puedo ayudar hoy?',
+      texto:
+        '¡Hola! Soy el asistente virtual de Connect Logística Global. ¿En qué te puedo ayudar hoy?',
     },
   ]);
 
   const procesarMensaje = (textoUsuario: string) => {
     if (!textoUsuario.trim()) return;
 
-    const nuevosMensajes: Mensaje[] = [...mensajes, { autor: 'usuario', texto: textoUsuario }];
+    const nuevosMensajes: Mensaje[] = [
+      ...mensajes,
+      { autor: 'usuario', texto: textoUsuario },
+    ];
     setMensajes(nuevosMensajes);
     setInput('');
 
@@ -44,7 +46,8 @@ export default function Chatbot() {
           ...nuevosMensajes,
           {
             autor: 'bot',
-            texto: 'Puedes consultar el estado en tiempo real de tu envío directamente en nuestro portal oficial de rastreo:',
+            texto:
+              'Puedes consultar el estado de tu envío ingresando tu número de guía en nuestra sección de rastreo:',
             enlaceRastreo: true,
           },
         ]);
@@ -53,16 +56,27 @@ export default function Chatbot() {
     }
 
     let respuesta =
-      'Puedo ayudarte con tarifas, horarios o el rastreo de tu paquete. También puedes escribirnos por WhatsApp al +505 89078405.';
+      'Puedo ayudarte con tarifas, horarios o el rastreo de tu envío. También puedes escribirnos por WhatsApp al +505 89078405.';
 
-    if (textoLimpio.includes('TARIFA') || textoLimpio.includes('PRECIO') || textoLimpio.includes('COTIZAR')) {
+    if (
+      textoLimpio.includes('TARIFA') ||
+      textoLimpio.includes('PRECIO') ||
+      textoLimpio.includes('COTIZAR')
+    ) {
       respuesta =
-        'Nuestras tarifas locales inician desde $3.50 USD (paquetes hasta 5 lb) y envíos departamentales desde $6.00 USD.';
-    } else if (textoLimpio.includes('HORARIO') || textoLimpio.includes('UBICACION')) {
+        'Nuestras tarifas locales inician desde $3.50 USD (paquetes hasta 5 lb) y envíos departamentales desde $6.00 USD. También gestionamos cargas aéreas y marítimas internacionales.';
+    } else if (
+      textoLimpio.includes('HORARIO') ||
+      textoLimpio.includes('UBICACION')
+    ) {
       respuesta =
-        'Atendemos de Lunes a Viernes de 8:00 AM a 6:00 PM y Sábados de 8:00 AM a 2:00 PM.';
-    } else if (textoLimpio.includes('ASESOR') || textoLimpio.includes('WHATSAPP')) {
-      respuesta = 'Escríbenos directo a nuestro WhatsApp oficial: +505 89078405.';
+        'Atendemos de Lunes a Viernes de 8:00 AM a 6:00 PM y Sábados de 8:00 AM a 2:00 PM en nuestras sucursales de Managua.';
+    } else if (
+      textoLimpio.includes('ASESOR') ||
+      textoLimpio.includes('WHATSAPP')
+    ) {
+      respuesta =
+        'Escríbenos directo a nuestro WhatsApp oficial de Connect Logística Global: +505 89078405.';
     }
 
     setTimeout(() => {
@@ -77,17 +91,22 @@ export default function Chatbot() {
           onClick={() => setAbierto(true)}
           className="flex items-center gap-2 bg-blue-900 hover:bg-blue-800 text-white px-4 py-3 rounded-full shadow-lg transition-all cursor-pointer"
         >
-          <MessageSquare className="w-5 h-5 text-orange-400" />
-          <span className="font-medium text-sm">Asistente GOBOX</span>
+          <MessageSquare className="w-5 h-5 text-sky-300" />
+          <span className="font-medium text-sm">Asistente CLG</span>
         </button>
       ) : (
         <div className="w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-          <div className="bg-blue-900 text-white p-4 flex justify-between items-center">
+          <div className="bg-blue-950 text-white p-4 flex justify-between items-center">
             <div className="flex items-center gap-2">
-              <Bot className="w-5 h-5 text-orange-400" />
-              <span className="font-semibold text-sm">Soporte GOBOX</span>
+              <Bot className="w-5 h-5 text-sky-300" />
+              <span className="font-semibold text-sm">
+                Soporte Connect Logística Global
+              </span>
             </div>
-            <button onClick={() => setAbierto(false)} className="hover:text-blue-200 cursor-pointer">
+            <button
+              onClick={() => setAbierto(false)}
+              className="hover:text-blue-200 cursor-pointer"
+            >
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -98,21 +117,20 @@ export default function Chatbot() {
                 key={idx}
                 className={`p-3 rounded-xl max-w-[85%] ${
                   m.autor === 'usuario'
-                    ? 'bg-orange-500 text-white ml-auto rounded-br-none'
+                    ? 'bg-blue-700 text-white ml-auto rounded-br-none'
                     : 'bg-white border border-slate-200 text-slate-700 rounded-bl-none shadow-sm'
                 }`}
               >
                 <p>{m.texto}</p>
                 {m.enlaceRastreo && (
-                  <a
-                    href={CARGOTRACK_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-2 inline-flex items-center gap-1.5 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition"
+                  <Link
+                    href="/rastreo"
+                    onClick={() => setAbierto(false)}
+                    className="mt-2 inline-flex items-center gap-1.5 bg-blue-950 hover:bg-blue-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition"
                   >
-                    <span>Ir a Rastreo CargoTrack</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-orange-400" />
-                  </a>
+                    <span>Ir a Rastreo de Paquetes</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-sky-300" />
+                  </Link>
                 )}
               </div>
             ))}
@@ -123,7 +141,7 @@ export default function Chatbot() {
               <button
                 key={opcion}
                 onClick={() => procesarMensaje(opcion)}
-                className="text-xs bg-white hover:bg-orange-50 text-blue-900 border border-slate-200 px-2.5 py-1 rounded-full whitespace-nowrap cursor-pointer"
+                className="text-xs bg-white hover:bg-blue-50 text-blue-900 border border-slate-200 px-2.5 py-1 rounded-full whitespace-nowrap cursor-pointer"
               >
                 {opcion}
               </button>
