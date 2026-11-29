@@ -65,7 +65,7 @@ export default function Chatbot() {
       textoLimpio.includes('COTIZAR')
     ) {
       respuesta =
-        'Nuestras tarifas aéreas desde EE. UU. inician en $7.50/lb y marítimas en $3.00/lb. Envíos locales desde $3.50 USD. También gestionamos importaciones desde China.';
+        'Nuestras tarifas desde Estados Unidos son de $6.50/lb Aéreo y $2.50/lb Marítimo (cálculo exacto sin redondear libras). También contamos con opción de envío a domicilio a acordar y envíos desde China.';
     } else if (
       textoLimpio.includes('HORARIO') ||
       textoLimpio.includes('UBICACION') ||

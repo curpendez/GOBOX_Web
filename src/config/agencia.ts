@@ -28,8 +28,8 @@ export const PAISES_RECEPCION: PaisRecepcion[] = [
     id: 'us',
     nombre: 'Estados Unidos',
     bandera: '🇺🇸',
-    tarifaAerea: 7.5,
-    tarifaMaritima: 3.0,
+    tarifaAerea: 6.5,
+    tarifaMaritima: 2.5,
     direcciones: [
       {
         modalidad: 'Aéreo',
