@@ -1,8 +1,9 @@
+// src/app/rastreo/page.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Search, Package, UserCheck } from 'lucide-react';
+import { Search, Package, UserCheck, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 interface Paquete {
@@ -13,13 +14,12 @@ interface Paquete {
   actualizacion: string;
 }
 
+const TRACKING_ENGINE_URL = 'https://everest.cargotrack.net/m/track.asp';
+
 export default function RastreoPage() {
   const { usuario } = useAuth();
-  const [guiaBusqueda, setGuiaBusqueda] = useState('');
-  const [resultadoRastreo, setResultadoRastreo] = useState<Paquete | null>(null);
-  const [errorRastreo, setErrorRastreo] = useState('');
-  const [cargando, setCargando] = useState(false);
   const [misPaquetes, setMisPaquetes] = useState<Paquete[]>([]);
+  const [iframeKey, setIframeKey] = useState(0);
 
   useEffect(() => {
     if (usuario?.email) {
@@ -33,87 +33,51 @@ export default function RastreoPage() {
     }
   }, [usuario]);
 
-  const handleRastrear = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!guiaBusqueda.trim()) return;
-
-    setCargando(true);
-    setErrorRastreo('');
-    setResultadoRastreo(null);
-
-    try {
-      const res = await fetch(`/api/rastrear?guia=${encodeURIComponent(guiaBusqueda)}`);
-      const data = await res.json();
-      if (res.ok) {
-        setResultadoRastreo(data);
-      } else {
-        setErrorRastreo(data.error);
-      }
-    } catch {
-      setErrorRastreo('Error de conexión con el servidor de rastreo.');
-    } finally {
-      setCargando(false);
-    }
-  };
-
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10 space-y-10">
-      <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm">
-        <h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2 mb-2">
-          <Search className="w-8 h-8 text-orange-500" />
-          Rastreo de Paquetes GOBOX
-        </h1>
-        <p className="text-slate-600 text-sm mb-6">
-          Ingresa tu código de guía (ej. <code className="bg-slate-100 px-1.5 py-0.5 rounded">PKG-101</code> o{' '}
-          <code className="bg-slate-100 px-1.5 py-0.5 rounded">PKG-205</code>) para consultar el estado en tiempo real.
-        </p>
+    <div className="max-w-4xl mx-auto px-4 py-10 space-y-8">
+      <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm">
+        <div className="flex items-center justify-between gap-4 pb-6 border-b border-slate-100">
+          <div>
+            <h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2">
+              <Search className="w-8 h-8 text-blue-800" />
+              Rastreo de Paquetes
+            </h1>
+            <p className="text-slate-600 text-sm mt-1">
+              Ingresa tu número de guía para consultar la ubicación y el estado actual de tu envío en Connect Logística Global.
+            </p>
+          </div>
 
-        <form onSubmit={handleRastrear} className="flex flex-col sm:flex-row gap-3">
-          <input
-            type="text"
-            value={guiaBusqueda}
-            onChange={(e) => setGuiaBusqueda(e.target.value)}
-            placeholder="Escribe el número de guía..."
-            className="flex-1 px-4 py-3 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-blue-800"
-          />
           <button
-            type="submit"
-            disabled={cargando}
-            className="bg-blue-900 hover:bg-blue-800 text-white font-bold px-6 py-3 rounded-xl transition cursor-pointer"
+            type="button"
+            onClick={() => setIframeKey((prev) => prev + 1)}
+            title="Limpiar búsqueda"
+            className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2.5 rounded-xl transition cursor-pointer shrink-0"
           >
-            {cargando ? 'Consultando...' : 'Consultar Guía'}
+            <RefreshCw className="w-4 h-4" />
+            <span className="hidden sm:inline">Nueva búsqueda</span>
           </button>
-        </form>
+        </div>
 
-        {errorRastreo && (
-          <div className="mt-4 bg-red-50 border border-red-200 text-red-700 text-sm p-3.5 rounded-xl">
-            {errorRastreo}
+        {/* Motor de búsqueda recortado arriba y abajo */}
+        <div className="mt-6 rounded-xl overflow-hidden border border-slate-200 bg-white">
+          <div className="w-full h-[400px] overflow-hidden relative bg-white">
+            <iframe
+              key={iframeKey}
+              src={TRACKING_ENGINE_URL}
+              title="Buscador de Guías Connect Logística Global"
+              scrolling="yes"
+              className="w-full h-[535px] -mt-[62px] border-0 bg-white"
+              loading="lazy"
+            />
           </div>
-        )}
-
-        {resultadoRastreo && (
-          <div className="mt-6 bg-slate-50 p-5 rounded-2xl border border-blue-200">
-            <div className="flex justify-between items-center border-b border-slate-200 pb-3 mb-3">
-              <span className="font-bold text-blue-900 text-lg">{resultadoRastreo.codigo}</span>
-              <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
-                {resultadoRastreo.estado}
-              </span>
-            </div>
-            <p className="text-sm text-slate-700">
-              <strong>Contenido:</strong> {resultadoRastreo.descripcion}
-            </p>
-            <p className="text-sm text-slate-700">
-              <strong>Ubicación actual:</strong> {resultadoRastreo.ubicacion}
-            </p>
-            <p className="text-xs text-slate-500 mt-2">Última actualización: {resultadoRastreo.actualizacion}</p>
-          </div>
-        )}
+        </div>
       </div>
 
+      {/* Sección opcional de paquetes vinculados si inició sesión */}
       {usuario ? (
         <div>
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-slate-900">
-            <Package className="w-6 h-6 text-orange-500" />
+            <Package className="w-6 h-6 text-blue-800" />
             Paquetes Vinculados a {usuario.email} ({misPaquetes.length})
           </h2>
           {misPaquetes.length === 0 ? (
@@ -123,14 +87,19 @@ export default function RastreoPage() {
           ) : (
             <div className="grid sm:grid-cols-2 gap-4">
               {misPaquetes.map((pkg) => (
-                <div key={pkg.codigo} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                <div
+                  key={pkg.codigo}
+                  className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"
+                >
                   <div className="flex justify-between items-center mb-2">
                     <span className="font-bold text-blue-900">{pkg.codigo}</span>
-                    <span className="text-xs font-semibold bg-orange-50 text-orange-700 px-2.5 py-1 rounded-full">
+                    <span className="text-xs font-semibold bg-blue-50 text-blue-800 px-2.5 py-1 rounded-full">
                       {pkg.estado}
                     </span>
                   </div>
-                  <p className="text-sm font-medium text-slate-800">{pkg.descripcion}</p>
+                  <p className="text-sm font-medium text-slate-800">
+                    {pkg.descripcion}
+                  </p>
                   <p className="text-xs text-slate-500 mt-1">
                     {pkg.ubicacion} • {pkg.actualizacion}
                   </p>
@@ -144,7 +113,7 @@ export default function RastreoPage() {
           <div className="flex items-center gap-3">
             <UserCheck className="w-6 h-6 text-blue-900 shrink-0" />
             <p className="text-sm text-blue-950">
-              ¿Tienes cuenta en GOBOX? Inicia sesión para ver todos tus paquetes sin escribir tus códigos.
+              ¿Tienes cuenta en Connect Logística Global? Inicia sesión para guardar tus guías frecuentes.
             </p>
           </div>
           <Link
@@ -158,4 +127,3 @@ export default function RastreoPage() {
     </div>
   );
 }
-//hola
