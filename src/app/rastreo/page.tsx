@@ -41,12 +41,15 @@ export default function RastreoPage() {
   const cargarMisTrackings = useCallback(async () => {
     if (!usuario?.id) return;
     setCargandoLista(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('trackings')
       .select('id, codigo_guia, descripcion, transportista, estado, created_at')
       .eq('user_id', usuario.id)
       .order('created_at', { ascending: false });
 
+    if (error) {
+      console.error('Error cargando trackings:', error.message);
+    }
     if (data) setMisTrackings(data);
     setCargandoLista(false);
   }, [usuario?.id]);
@@ -72,7 +75,9 @@ export default function RastreoPage() {
       estado: 'Registrado por cliente',
     });
 
-    if (!error) {
+    if (error) {
+      alert(`Error al guardar: ${error.message}`);
+    } else {
       setCodigoGuia('');
       setDescripcion('');
       await cargarMisTrackings();
@@ -81,8 +86,12 @@ export default function RastreoPage() {
   };
 
   const eliminarTracking = async (id: string) => {
-    await supabase.from('trackings').delete().eq('id', id);
-    await cargarMisTrackings();
+    const { error } = await supabase.from('trackings').delete().eq('id', id);
+    if (error) {
+      alert(`Error al eliminar: ${error.message}`);
+    } else {
+      await cargarMisTrackings();
+    }
   };
 
   return (

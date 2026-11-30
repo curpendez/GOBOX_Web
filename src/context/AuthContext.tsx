@@ -1,10 +1,9 @@
-// src/context/AuthContext.tsx
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { supabase } from '@/lib/supabase';
-
-export interface UsuarioPerfil {
+import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
+export interface Usuario {
   id: string;
   nombre: string;
   email: string;
@@ -12,31 +11,29 @@ export interface UsuarioPerfil {
 }
 
 interface AuthContextType {
-  usuario: UsuarioPerfil | null;
+  usuario: Usuario | null;
   cargando: boolean;
   registrarUsuario: (nombre: string, email: string, password: string) => Promise<string | null>;
   iniciarSesion: (email: string, password: string) => Promise<string | null>;
   cerrarSesion: () => Promise<void>;
 }
 
-const AuthContext = createContext<AuthContextType>({
-  usuario: null,
-  cargando: true,
-  registrarUsuario: async () => null,
-  iniciarSesion: async () => null,
-  cerrarSesion: async () => {},
-});
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [usuario, setUsuario] = useState<UsuarioPerfil | null>(null);
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [cargando, setCargando] = useState(true);
 
-  const cargarPerfil = async (userId: string, emailFallback: string) => {
-    const { data } = await supabase
+  const cargarPerfil = useCallback(async (userId: string, emailFallback: string) => {
+    const { data, error } = await supabase
       .from('perfiles')
       .select('id, nombre, email, rol')
       .eq('id', userId)
-      .single();
+      .maybeSingle();
+
+    if (error) {
+      console.error('Error leyendo perfil:', error.message);
+    }
 
     if (data) {
       setUsuario({
@@ -53,47 +50,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         rol: 'cliente',
       });
     }
-  };
+  }, []);
 
   useEffect(() => {
-    localStorage.removeItem('cgl_usuario');
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(({ data: { session } }: { data: { session: Session | null } }) => {
       if (session?.user) {
-        cargarPerfil(session.user.id, session.user.email || '').finally(() =>
-          setCargando(false)
-        );
+        cargarPerfil(session.user.id, session.user.email || '').finally(() => setCargando(false));
       } else {
         setCargando(false);
       }
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        cargarPerfil(session.user.id, session.user.email || '');
-      } else {
-        setUsuario(null);
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event: AuthChangeEvent, session: Session | null) => {
+        if (session?.user) {
+          cargarPerfil(session.user.id, session.user.email || '');
+        } else {
+          setUsuario(null);
+        }
       }
-    });
+    );
 
     return () => {
       listener.subscription.unsubscribe();
     };
-  }, []);
+  }, [cargarPerfil]);
 
-  const registrarUsuario = async (
-    nombre: string,
-    email: string,
-    password: string
-  ): Promise<string | null> => {
+  const registrarUsuario = async (nombre: string, email: string, password: string): Promise<string | null> => {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
-      options: {
-        data: {
-          nombre: nombre.trim(),
-        },
-      },
+      options: { data: { nombre: nombre.trim() } },
     });
 
     if (error) return error.message;
@@ -105,24 +92,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email: email.trim().toLowerCase(),
         rol: 'cliente',
       });
-      await cargarPerfil(data.user.id, email);
+      await cargarPerfil(data.user.id, data.user.email || '');
     }
-
     return null;
   };
 
-  const iniciarSesion = async (
-    email: string,
-    password: string
-  ): Promise<string | null> => {
+  const iniciarSesion = async (email: string, password: string): Promise<string | null> => {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: email.trim().toLowerCase(),
       password,
     });
 
-    if (error) return 'Correo o contraseña incorrectos.';
+    if (error) return error.message;
+
     if (data.user) {
-      await cargarPerfil(data.user.id, data.user.email || email);
+      await cargarPerfil(data.user.id, data.user.email || '');
     }
     return null;
   };
@@ -133,12 +117,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider
-      value={{ usuario, cargando, registrarUsuario, iniciarSesion, cerrarSesion }}
-    >
+    <AuthContext.Provider value={{ usuario, cargando, registrarUsuario, iniciarSesion, cerrarSesion }}>
       {children}
     </AuthContext.Provider>
   );
 }
 
-export const useAuth = () => useContext(AuthContext);
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth debe usarse dentro de AuthProvider');
+  return ctx;
+}
