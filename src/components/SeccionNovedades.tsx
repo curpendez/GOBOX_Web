@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { Megaphone, Tag, Calendar, ArrowRight, Sparkles } from 'lucide-react';
 import { NOVEDADES_AGENCIA, NovedadItem } from '@/config/novedades';
+import { NOMBRE_AGENCIA } from '@/config/agencia';
 
 const estilosCategoria: Record<NovedadItem['categoria'], string> = {
   Oferta: 'bg-emerald-100 text-emerald-800 border-emerald-200',
@@ -16,20 +17,20 @@ export default function SeccionNovedades() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-2.5">
-            <Megaphone className="w-7 h-7 sm:w-8 sm:h-8 text-blue-800" />
+            <Megaphone className="w-7 h-7 sm:w-8 sm:h-8 text-blue-700" />
             <span>Novedades y Ofertas</span>
           </h2>
           <p className="text-slate-600 text-sm mt-1">
-            Entérate de nuestros descuentos, promociones especiales, salidas y noticias de Connect Logística Global.
+            Entérate de nuestros descuentos, promociones especiales, salidas y noticias de {NOMBRE_AGENCIA}.
           </p>
         </div>
 
         <Link
           href="/cotizar"
-          className="inline-flex items-center gap-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-sm transition self-start sm:self-auto"
+          className="inline-flex items-center gap-2 bg-[#071d54] hover:bg-blue-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-sm transition self-start sm:self-auto"
         >
           <span>Cotizar envío ahora</span>
-          <ArrowRight className="w-4 h-4 text-sky-300" />
+          <ArrowRight className="w-4 h-4 text-sky-400" />
         </Link>
       </div>
 
@@ -68,7 +69,7 @@ export default function SeccionNovedades() {
                 {item.titulo}
               </h3>
 
-              <p className="text-sm font-semibold text-blue-900">
+              <p className="text-sm font-semibold text-blue-800">
                 {item.resumen}
               </p>
 

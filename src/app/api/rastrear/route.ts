@@ -10,9 +10,9 @@ const paquetesPorUsuario: Record<
     actualizacion: string;
   }>
 > = {
-  'cliente@connectlogistica.ni': [
+  'cliente@connectgloballogistic.ni': [
     {
-      codigo: 'CLG-1042',
+      codigo: 'CGL-1042',
       descripcion: 'Caja consolidada compras en línea',
       estado: 'En tránsito aéreo',
       ubicacion: 'Miami -> Managua',

@@ -4,7 +4,11 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { MessageSquare, X, Send, Bot, ArrowRight } from 'lucide-react';
-import { WHATSAPP_DISPLAY } from '@/config/agencia';
+import {
+  NOMBRE_AGENCIA,
+  SIGLAS_AGENCIA,
+  WHATSAPP_DISPLAY,
+} from '@/config/agencia';
 
 interface Mensaje {
   autor: 'bot' | 'usuario';
@@ -18,8 +22,7 @@ export default function Chatbot() {
   const [mensajes, setMensajes] = useState<Mensaje[]>([
     {
       autor: 'bot',
-      texto:
-        '¡Hola! Soy el asistente virtual de Connect Logística Global. ¿En qué te puedo ayudar hoy?',
+      texto: `¡Hola! Soy el asistente virtual de ${NOMBRE_AGENCIA} (${SIGLAS_AGENCIA}). ¿En qué te puedo ayudar hoy?`,
     },
   ]);
 
@@ -78,7 +81,7 @@ export default function Chatbot() {
       textoLimpio.includes('ASESOR') ||
       textoLimpio.includes('WHATSAPP')
     ) {
-      respuesta = `Escríbenos directo a nuestro WhatsApp oficial de Connect Logística Global: ${WHATSAPP_DISPLAY}.`;
+      respuesta = `Escríbenos directo a nuestro WhatsApp oficial de ${NOMBRE_AGENCIA}: ${WHATSAPP_DISPLAY}.`;
     }
 
     setTimeout(() => {
@@ -91,18 +94,18 @@ export default function Chatbot() {
       {!abierto ? (
         <button
           onClick={() => setAbierto(true)}
-          className="flex items-center gap-2 bg-blue-900 hover:bg-blue-800 text-white px-4 py-3 rounded-full shadow-lg transition-all cursor-pointer"
+          className="flex items-center gap-2 bg-[#071d54] hover:bg-blue-900 text-white px-4 py-3 rounded-full shadow-lg transition-all cursor-pointer"
         >
-          <MessageSquare className="w-5 h-5 text-sky-300" />
-          <span className="font-medium text-sm">Asistente CLG</span>
+          <MessageSquare className="w-5 h-5 text-sky-400" />
+          <span className="font-medium text-sm">Asistente {SIGLAS_AGENCIA}</span>
         </button>
       ) : (
         <div className="w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-          <div className="bg-blue-950 text-white p-4 flex justify-between items-center">
+          <div className="bg-[#071d54] text-white p-4 flex justify-between items-center">
             <div className="flex items-center gap-2">
-              <Bot className="w-5 h-5 text-sky-300" />
+              <Bot className="w-5 h-5 text-sky-400" />
               <span className="font-semibold text-sm">
-                Soporte Connect Logística Global
+                Soporte {NOMBRE_AGENCIA}
               </span>
             </div>
             <button
@@ -128,10 +131,10 @@ export default function Chatbot() {
                   <Link
                     href="/rastreo"
                     onClick={() => setAbierto(false)}
-                    className="mt-2 inline-flex items-center gap-1.5 bg-blue-950 hover:bg-blue-800 text-white text-xs font-bold px-3 py-2 rounded-lg transition"
+                    className="mt-2 inline-flex items-center gap-1.5 bg-[#071d54] hover:bg-blue-900 text-white text-xs font-bold px-3 py-2 rounded-lg transition"
                   >
                     <span>Ir a Rastreo de Paquetes</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-sky-300" />
+                    <ArrowRight className="w-3.5 h-3.5 text-sky-400" />
                   </Link>
                 )}
               </div>
@@ -143,7 +146,7 @@ export default function Chatbot() {
               <button
                 key={opcion}
                 onClick={() => procesarMensaje(opcion)}
-                className="text-xs bg-white hover:bg-blue-50 text-blue-900 border border-slate-200 px-2.5 py-1 rounded-full whitespace-nowrap cursor-pointer"
+                className="text-xs bg-white hover:bg-blue-50 text-[#071d54] border border-slate-200 px-2.5 py-1 rounded-full whitespace-nowrap cursor-pointer"
               >
                 {opcion}
               </button>
@@ -166,7 +169,7 @@ export default function Chatbot() {
             />
             <button
               type="submit"
-              className="bg-blue-900 hover:bg-blue-800 text-white p-2 rounded-lg cursor-pointer"
+              className="bg-[#071d54] hover:bg-blue-900 text-white p-2 rounded-lg cursor-pointer"
             >
               <Send className="w-4 h-4" />
             </button>

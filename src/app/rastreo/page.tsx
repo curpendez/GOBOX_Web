@@ -1,9 +1,11 @@
+// src/app/rastreo/page.tsx
 'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Search, Package, UserCheck, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { NOMBRE_AGENCIA } from '@/config/agencia';
 
 interface Paquete {
   codigo: string;
@@ -38,11 +40,11 @@ export default function RastreoPage() {
         <div className="flex items-center justify-between gap-4 pb-6 border-b border-slate-100">
           <div>
             <h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2">
-              <Search className="w-8 h-8 text-blue-800" />
+              <Search className="w-8 h-8 text-blue-700" />
               Rastreo de Paquetes
             </h1>
             <p className="text-slate-600 text-sm mt-1">
-              Ingresa tu número de guía para consultar la ubicación y el estado actual de tu envío en Connect Logística Global.
+              Ingresa tu número de guía para consultar la ubicación y el estado actual de tu envío en {NOMBRE_AGENCIA}.
             </p>
           </div>
 
@@ -62,7 +64,7 @@ export default function RastreoPage() {
             <iframe
               key={iframeKey}
               src={TRACKING_ENGINE_URL}
-              title="Buscador de Guías Connect Logística Global"
+              title={`Buscador de Guías ${NOMBRE_AGENCIA}`}
               scrolling="yes"
               className="w-full h-[535px] -mt-[62px] border-0 bg-white"
               loading="lazy"
@@ -74,7 +76,7 @@ export default function RastreoPage() {
       {usuario ? (
         <div>
           <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-slate-900">
-            <Package className="w-6 h-6 text-blue-800" />
+            <Package className="w-6 h-6 text-blue-700" />
             Paquetes Vinculados a {usuario.email} ({misPaquetes.length})
           </h2>
           {misPaquetes.length === 0 ? (
@@ -89,7 +91,7 @@ export default function RastreoPage() {
                   className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"
                 >
                   <div className="flex justify-between items-center mb-2">
-                    <span className="font-bold text-blue-900">{pkg.codigo}</span>
+                    <span className="font-bold text-[#071d54]">{pkg.codigo}</span>
                     <span className="text-xs font-semibold bg-blue-50 text-blue-800 px-2.5 py-1 rounded-full">
                       {pkg.estado}
                     </span>
@@ -108,14 +110,14 @@ export default function RastreoPage() {
       ) : (
         <div className="bg-blue-50 border border-blue-200 p-5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <UserCheck className="w-6 h-6 text-blue-900 shrink-0" />
+            <UserCheck className="w-6 h-6 text-[#071d54] shrink-0" />
             <p className="text-sm text-blue-950">
-              ¿Tienes cuenta en Connect Logística Global? Inicia sesión para guardar tus guías frecuentes.
+              ¿Tienes cuenta en {NOMBRE_AGENCIA}? Inicia sesión para guardar tus guías frecuentes.
             </p>
           </div>
           <Link
             href="/login"
-            className="bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl whitespace-nowrap"
+            className="bg-[#071d54] hover:bg-blue-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl whitespace-nowrap"
           >
             Ir a Inicio de Sesión
           </Link>

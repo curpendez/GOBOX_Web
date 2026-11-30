@@ -1,10 +1,16 @@
 // src/config/agencia.ts
 
+export const NOMBRE_AGENCIA = 'Connect Global Logistic';
+export const SIGLAS_AGENCIA = 'CGL';
+export const ESLOGAN_AGENCIA = 'Tu conexión con el mundo';
+export const INSTAGRAM_HANDLE = '@connectgloballogistic.ni';
+export const CORREO_AGENCIA = 'info@connectgloballogistic.ni';
+
 export const WHATSAPP_NUMERO = '50582277568';
 export const WHATSAPP_DISPLAY = '+505 8227 7568';
 
 export function crearEnlaceWhatsApp(mensaje: string): string {
-  const textoCompleto = `${mensaje}\n\n— Enviado desde la página web de Connect Logística Global`;
+  const textoCompleto = `${mensaje}\n\n— Enviado desde la página web de ${NOMBRE_AGENCIA} (${SIGLAS_AGENCIA})`;
   return `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(textoCompleto)}`;
 }
 

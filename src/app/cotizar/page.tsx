@@ -3,7 +3,11 @@
 
 import { useState } from 'react';
 import { Calculator, MessageCircle, Globe, Home, User } from 'lucide-react';
-import { PAISES_RECEPCION, crearEnlaceWhatsApp } from '@/config/agencia';
+import {
+  NOMBRE_AGENCIA,
+  PAISES_RECEPCION,
+  crearEnlaceWhatsApp,
+} from '@/config/agencia';
 import {
   DEPARTAMENTOS_NICARAGUA,
   DISTRITOS_MANAGUA,
@@ -76,8 +80,8 @@ export default function CotizarPage() {
 
   const textoCotizacion =
     total !== null
-      ? `Hola Connect Logística Global, solicito cotización:\n${lineaNombre}• Origen: ${paisOrigen.nombre}\n• Modalidad: ${modalidad === 'aereo' ? 'Aéreo' : 'Marítimo'}\n• Peso estimado: ${peso || '0'} lb\n• Destino: ${ubicacionCompleta}\n• Entrega: ${textoEntrega}\n• Estimado flete: $${total} USD${requiereAcordar ? ` ${etiquetaExtra}` : ''}`
-      : `Hola Connect Logística Global, solicito tarifa personalizada para envío:\n${lineaNombre}• Origen: ${paisOrigen.nombre}\n• Modalidad: ${modalidad === 'aereo' ? 'Aéreo' : 'Marítimo'}\n• Peso estimado: ${peso || '0'} lb\n• Destino: ${ubicacionCompleta}\n• Entrega: ${textoEntrega}`;
+      ? `Hola ${NOMBRE_AGENCIA}, solicito cotización:\n${lineaNombre}• Origen: ${paisOrigen.nombre}\n• Modalidad: ${modalidad === 'aereo' ? 'Aéreo' : 'Marítimo'}\n• Peso estimado: ${peso || '0'} lb\n• Destino: ${ubicacionCompleta}\n• Entrega: ${textoEntrega}\n• Estimado flete: $${total} USD${requiereAcordar ? ` ${etiquetaExtra}` : ''}`
+      : `Hola ${NOMBRE_AGENCIA}, solicito tarifa personalizada para envío:\n${lineaNombre}• Origen: ${paisOrigen.nombre}\n• Modalidad: ${modalidad === 'aereo' ? 'Aéreo' : 'Marítimo'}\n• Peso estimado: ${peso || '0'} lb\n• Destino: ${ubicacionCompleta}\n• Entrega: ${textoEntrega}`;
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10">
@@ -85,7 +89,7 @@ export default function CotizarPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2">
-              <Calculator className="w-8 h-8 text-blue-800" />
+              <Calculator className="w-8 h-8 text-blue-700" />
               Cotizador de Envíos
             </h1>
             <p className="text-slate-600 text-sm mt-1">
@@ -112,11 +116,10 @@ export default function CotizarPage() {
           </div>
         </div>
 
-        {/* Nombre y Peso estimado */}
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5 flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5 text-blue-800" />
+              <User className="w-3.5 h-3.5 text-blue-700" />
               <span>Tu nombre</span>
             </label>
             <input
@@ -144,7 +147,6 @@ export default function CotizarPage() {
           </div>
         </div>
 
-        {/* Modalidades Aéreo y Marítimo */}
         <div className="grid sm:grid-cols-2 gap-3">
           {[
             {
@@ -170,7 +172,7 @@ export default function CotizarPage() {
               onClick={() => setModalidad(opcion.id as 'aereo' | 'maritimo')}
               className={`p-4 rounded-xl border text-left transition cursor-pointer ${
                 modalidad === opcion.id
-                  ? 'border-blue-900 bg-blue-50 ring-2 ring-blue-900/15'
+                  ? 'border-[#071d54] bg-blue-50 ring-2 ring-blue-900/15'
                   : 'border-slate-200 hover:bg-slate-50'
               }`}
             >
@@ -180,7 +182,6 @@ export default function CotizarPage() {
           ))}
         </div>
 
-        {/* Selectores en cascada: Departamento -> Municipio -> Distrito */}
         <div className={`grid gap-4 ${mostrarDistrito ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
@@ -236,12 +237,11 @@ export default function CotizarPage() {
           )}
         </div>
 
-        {/* Casilla: Envío a su casa */}
         <label
           htmlFor="envio-casa"
           className={`flex items-start gap-3 p-4 rounded-xl border transition cursor-pointer select-none ${
             envioDomicilio
-              ? 'border-blue-900 bg-blue-50/70'
+              ? 'border-[#071d54] bg-blue-50/70'
               : 'border-slate-200 bg-slate-50/60 hover:bg-slate-50'
           }`}
         >
@@ -250,11 +250,11 @@ export default function CotizarPage() {
             type="checkbox"
             checked={envioDomicilio}
             onChange={(e) => setEnvioDomicilio(e.target.checked)}
-            className="mt-1 w-4 h-4 rounded border-slate-300 text-blue-900 focus:ring-blue-800 cursor-pointer"
+            className="mt-1 w-4 h-4 rounded border-slate-300 text-[#071d54] focus:ring-blue-800 cursor-pointer"
           />
           <div className="text-sm">
             <span className="font-bold text-slate-900 flex items-center gap-1.5">
-              <Home className="w-4 h-4 text-blue-800" />
+              <Home className="w-4 h-4 text-blue-700" />
               <span>Envío a su casa</span>
             </span>
             <p className="text-xs text-slate-600 mt-0.5">
@@ -263,10 +263,9 @@ export default function CotizarPage() {
           </div>
         </label>
 
-        {/* Tarjeta de resultado */}
-        <div className="bg-blue-950 text-white p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="bg-[#071d54] text-white p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div>
-            <p className="text-xs uppercase tracking-wider text-sky-300 font-semibold">
+            <p className="text-xs uppercase tracking-wider text-sky-400 font-semibold">
               {total !== null ? 'Tarifa Estimada' : `Tarifa desde ${paisOrigen.nombre}`}
             </p>
             <div className="mt-1 flex flex-wrap items-baseline gap-2">
@@ -274,7 +273,7 @@ export default function CotizarPage() {
                 {total !== null ? `$${total} USD` : 'Cotización directa'}
               </p>
               {requiereAcordar && (
-                <span className="text-xs sm:text-sm font-bold bg-sky-400/20 text-sky-200 border border-sky-300/30 px-2.5 py-1 rounded-lg">
+                <span className="text-xs sm:text-sm font-bold bg-sky-400/20 text-sky-300 border border-sky-300/30 px-2.5 py-1 rounded-lg">
                   {etiquetaExtra}
                 </span>
               )}

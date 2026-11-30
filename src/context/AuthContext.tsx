@@ -23,12 +23,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
 
   useEffect(() => {
-    const guardado = localStorage.getItem('clg_usuario');
+    const guardado = localStorage.getItem('cgl_usuario');
     if (guardado) {
       try {
         setUsuario(JSON.parse(guardado));
       } catch {
-        localStorage.removeItem('clg_usuario');
+        localStorage.removeItem('cgl_usuario');
       }
     }
   }, []);
@@ -36,12 +36,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const iniciarSesion = (nombre: string, email: string) => {
     const nuevo = { nombre, email };
     setUsuario(nuevo);
-    localStorage.setItem('clg_usuario', JSON.stringify(nuevo));
+    localStorage.setItem('cgl_usuario', JSON.stringify(nuevo));
   };
 
   const cerrarSesion = () => {
     setUsuario(null);
-    localStorage.removeItem('clg_usuario');
+    localStorage.removeItem('cgl_usuario');
   };
 
   return (

@@ -3,7 +3,12 @@
 
 import { useState } from 'react';
 import { MapPin, Plane, Ship, Copy, Check, Globe, MessageCircle } from 'lucide-react';
-import { PAISES_RECEPCION, WHATSAPP_DISPLAY, crearEnlaceWhatsApp } from '@/config/agencia';
+import {
+  NOMBRE_AGENCIA,
+  PAISES_RECEPCION,
+  WHATSAPP_DISPLAY,
+  crearEnlaceWhatsApp,
+} from '@/config/agencia';
 
 export default function PuntosPage() {
   const [paisSeleccionadoId, setPaisSeleccionadoId] = useState<string>(PAISES_RECEPCION[0].id);
@@ -23,7 +28,7 @@ export default function PuntosPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold text-slate-900 flex items-center gap-2">
-            <MapPin className="w-8 h-8 text-blue-800" />
+            <MapPin className="w-8 h-8 text-blue-700" />
             Puntos de Recepción
           </h1>
           <p className="text-slate-600 text-sm mt-1">
@@ -31,7 +36,6 @@ export default function PuntosPage() {
           </p>
         </div>
 
-        {/* Lista desplegable de países (Estados Unidos, China y extensible) */}
         <div className="w-full sm:w-72">
           <label
             htmlFor="selector-pais"
@@ -55,7 +59,6 @@ export default function PuntosPage() {
         </div>
       </div>
 
-      {/* Tarjetas de direcciones (Aéreo y Marítimo) */}
       <div className="grid md:grid-cols-2 gap-6">
         {paisActual.direcciones.map((item, idx) => {
           const direccionCompleta = `${item.direccion}, ${item.ciudadEstadoZip}`;
@@ -71,8 +74,8 @@ export default function PuntosPage() {
                   <span
                     className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wide ${
                       esAereo
-                        ? 'bg-blue-900 text-white'
-                        : 'bg-sky-100 text-blue-950 border border-sky-200'
+                        ? 'bg-[#071d54] text-white'
+                        : 'bg-sky-100 text-[#071d54] border border-sky-200'
                     }`}
                   >
                     {esAereo ? <Plane className="w-4 h-4" /> : <Ship className="w-4 h-4" />}
@@ -101,7 +104,7 @@ export default function PuntosPage() {
                   <button
                     type="button"
                     onClick={() => copiarDireccion(direccionCompleta, idx)}
-                    className="flex-1 flex items-center justify-center gap-2 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold text-xs py-2.5 px-4 rounded-xl transition cursor-pointer"
+                    className="flex-1 flex items-center justify-center gap-2 bg-blue-50 hover:bg-blue-100 text-[#071d54] font-bold text-xs py-2.5 px-4 rounded-xl transition cursor-pointer"
                   >
                     {copiadoIdx === idx ? (
                       <>
@@ -118,7 +121,7 @@ export default function PuntosPage() {
                 ) : (
                   <a
                     href={crearEnlaceWhatsApp(
-                      `Hola Connect Logística Global, solicito la dirección de bodega en ${paisActual.nombre} para envío ${item.modalidad}.`
+                      `Hola ${NOMBRE_AGENCIA}, solicito la dirección de bodega en ${paisActual.nombre} para envío ${item.modalidad}.`
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -134,8 +137,7 @@ export default function PuntosPage() {
         })}
       </div>
 
-      {/* Entrega en Nicaragua */}
-      <div className="bg-blue-950 text-white p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="bg-[#071d54] text-white p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>
           <h2 className="font-bold text-lg">Recepción y Entrega en Nicaragua</h2>
           <p className="text-xs text-blue-200 mt-1">
@@ -144,7 +146,7 @@ export default function PuntosPage() {
         </div>
         <a
           href={crearEnlaceWhatsApp(
-            'Hola Connect Logística Global, necesito información sobre los puntos de recepción y entrega.'
+            `Hola ${NOMBRE_AGENCIA}, necesito información sobre los puntos de recepción y entrega.`
           )}
           target="_blank"
           rel="noopener noreferrer"
