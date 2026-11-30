@@ -1,51 +1,141 @@
+// src/context/AuthContext.tsx
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
 
-interface Usuario {
+export interface UsuarioPerfil {
+  id: string;
   nombre: string;
   email: string;
+  rol: 'cliente' | 'admin';
 }
 
 interface AuthContextType {
-  usuario: Usuario | null;
-  iniciarSesion: (nombre: string, email: string) => void;
-  cerrarSesion: () => void;
+  usuario: UsuarioPerfil | null;
+  cargando: boolean;
+  registrarUsuario: (nombre: string, email: string, password: string) => Promise<string | null>;
+  iniciarSesion: (email: string, password: string) => Promise<string | null>;
+  cerrarSesion: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   usuario: null,
-  iniciarSesion: () => {},
-  cerrarSesion: () => {},
+  cargando: true,
+  registrarUsuario: async () => null,
+  iniciarSesion: async () => null,
+  cerrarSesion: async () => {},
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [usuario, setUsuario] = useState<Usuario | null>(null);
+  const [usuario, setUsuario] = useState<UsuarioPerfil | null>(null);
+  const [cargando, setCargando] = useState(true);
 
-  useEffect(() => {
-    const guardado = localStorage.getItem('cgl_usuario');
-    if (guardado) {
-      try {
-        setUsuario(JSON.parse(guardado));
-      } catch {
-        localStorage.removeItem('cgl_usuario');
-      }
+  const cargarPerfil = async (userId: string, emailFallback: string) => {
+    const { data } = await supabase
+      .from('perfiles')
+      .select('id, nombre, email, rol')
+      .eq('id', userId)
+      .single();
+
+    if (data) {
+      setUsuario({
+        id: data.id,
+        nombre: data.nombre,
+        email: data.email,
+        rol: data.rol === 'admin' ? 'admin' : 'cliente',
+      });
+    } else {
+      setUsuario({
+        id: userId,
+        nombre: emailFallback.split('@')[0],
+        email: emailFallback,
+        rol: 'cliente',
+      });
     }
-  }, []);
-
-  const iniciarSesion = (nombre: string, email: string) => {
-    const nuevo = { nombre, email };
-    setUsuario(nuevo);
-    localStorage.setItem('cgl_usuario', JSON.stringify(nuevo));
   };
 
-  const cerrarSesion = () => {
-    setUsuario(null);
+  useEffect(() => {
     localStorage.removeItem('cgl_usuario');
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        cargarPerfil(session.user.id, session.user.email || '').finally(() =>
+          setCargando(false)
+        );
+      } else {
+        setCargando(false);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        cargarPerfil(session.user.id, session.user.email || '');
+      } else {
+        setUsuario(null);
+      }
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const registrarUsuario = async (
+    nombre: string,
+    email: string,
+    password: string
+  ): Promise<string | null> => {
+    const { data, error } = await supabase.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+      options: {
+        data: {
+          nombre: nombre.trim(),
+        },
+      },
+    });
+
+    if (error) return error.message;
+
+    if (data.user) {
+      await supabase.from('perfiles').upsert({
+        id: data.user.id,
+        nombre: nombre.trim(),
+        email: email.trim().toLowerCase(),
+        rol: 'cliente',
+      });
+      await cargarPerfil(data.user.id, email);
+    }
+
+    return null;
+  };
+
+  const iniciarSesion = async (
+    email: string,
+    password: string
+  ): Promise<string | null> => {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim().toLowerCase(),
+      password,
+    });
+
+    if (error) return 'Correo o contraseña incorrectos.';
+    if (data.user) {
+      await cargarPerfil(data.user.id, data.user.email || email);
+    }
+    return null;
+  };
+
+  const cerrarSesion = async () => {
+    await supabase.auth.signOut();
+    setUsuario(null);
   };
 
   return (
-    <AuthContext.Provider value={{ usuario, iniciarSesion, cerrarSesion }}>
+    <AuthContext.Provider
+      value={{ usuario, cargando, registrarUsuario, iniciarSesion, cerrarSesion }}
+    >
       {children}
     </AuthContext.Provider>
   );

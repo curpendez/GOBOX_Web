@@ -1,38 +1,89 @@
 // src/app/rastreo/page.tsx
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Search, Package, UserCheck, RefreshCw } from 'lucide-react';
+import {
+  Search,
+  Package,
+  UserCheck,
+  RefreshCw,
+  PlusCircle,
+  Trash2,
+  Shield,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { supabase } from '@/lib/supabase';
 import { NOMBRE_AGENCIA } from '@/config/agencia';
 
-interface Paquete {
-  codigo: string;
+interface TrackingItem {
+  id: string;
+  codigo_guia: string;
   descripcion: string;
+  transportista: string;
   estado: string;
-  ubicacion: string;
-  actualizacion: string;
+  created_at: string;
 }
 
 const TRACKING_ENGINE_URL = 'https://everest.cargotrack.net/m/track.asp';
 
 export default function RastreoPage() {
   const { usuario } = useAuth();
-  const [misPaquetes, setMisPaquetes] = useState<Paquete[]>([]);
+  const [misTrackings, setMisTrackings] = useState<TrackingItem[]>([]);
+  const [cargandoLista, setCargandoLista] = useState(false);
+
+  const [codigoGuia, setCodigoGuia] = useState('');
+  const [descripcion, setDescripcion] = useState('');
+  const [transportista, setTransportista] = useState('Amazon / Tienda');
+  const [guardando, setGuardando] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
 
+  const cargarMisTrackings = useCallback(async () => {
+    if (!usuario?.id) return;
+    setCargandoLista(true);
+    const { data } = await supabase
+      .from('trackings')
+      .select('id, codigo_guia, descripcion, transportista, estado, created_at')
+      .eq('user_id', usuario.id)
+      .order('created_at', { ascending: false });
+
+    if (data) setMisTrackings(data);
+    setCargandoLista(false);
+  }, [usuario?.id]);
+
   useEffect(() => {
-    if (usuario?.email) {
-      fetch(`/api/rastrear?email=${encodeURIComponent(usuario.email)}`)
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.paquetes) setMisPaquetes(data.paquetes);
-        });
+    if (usuario?.id) {
+      cargarMisTrackings();
     } else {
-      setMisPaquetes([]);
+      setMisTrackings([]);
     }
-  }, [usuario]);
+  }, [usuario?.id, cargarMisTrackings]);
+
+  const manejarAgregarTracking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!usuario?.id || !codigoGuia.trim() || !descripcion.trim()) return;
+
+    setGuardando(true);
+    const { error } = await supabase.from('trackings').insert({
+      user_id: usuario.id,
+      codigo_guia: codigoGuia.trim().toUpperCase(),
+      descripcion: descripcion.trim(),
+      transportista,
+      estado: 'Registrado por cliente',
+    });
+
+    if (!error) {
+      setCodigoGuia('');
+      setDescripcion('');
+      await cargarMisTrackings();
+    }
+    setGuardando(false);
+  };
+
+  const eliminarTracking = async (id: string) => {
+    await supabase.from('trackings').delete().eq('id', id);
+    await cargarMisTrackings();
+  };
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-10 space-y-8">
@@ -44,7 +95,7 @@ export default function RastreoPage() {
               Rastreo de Paquetes
             </h1>
             <p className="text-slate-600 text-sm mt-1">
-              Ingresa tu número de guía para consultar la ubicación y el estado actual de tu envío en {NOMBRE_AGENCIA}.
+              Ingresa tu número de guía para consultar el estado de tu envío en {NOMBRE_AGENCIA}.
             </p>
           </div>
 
@@ -74,52 +125,148 @@ export default function RastreoPage() {
       </div>
 
       {usuario ? (
-        <div>
-          <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-slate-900">
-            <Package className="w-6 h-6 text-blue-700" />
-            Paquetes Vinculados a {usuario.email} ({misPaquetes.length})
-          </h2>
-          {misPaquetes.length === 0 ? (
-            <p className="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">
-              No hay paquetes asignados a este usuario actualmente.
-            </p>
-          ) : (
-            <div className="grid sm:grid-cols-2 gap-4">
-              {misPaquetes.map((pkg) => (
-                <div
-                  key={pkg.codigo}
-                  className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm"
+        <div className="space-y-6">
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                  <PlusCircle className="w-5 h-5 text-blue-700" />
+                  <span>Registrar Código de Tracking a mi Nombre</span>
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Deposita el número de seguimiento de tu compra para asociarlo a tu cuenta ({usuario.nombre}).
+                </p>
+              </div>
+
+              {usuario.rol === 'admin' && (
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-amber-200 transition"
                 >
-                  <div className="flex justify-between items-center mb-2">
-                    <span className="font-bold text-[#071d54]">{pkg.codigo}</span>
-                    <span className="text-xs font-semibold bg-blue-50 text-blue-800 px-2.5 py-1 rounded-full">
-                      {pkg.estado}
-                    </span>
-                  </div>
-                  <p className="text-sm font-medium text-slate-800">
-                    {pkg.descripcion}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {pkg.ubicacion} • {pkg.actualizacion}
-                  </p>
-                </div>
-              ))}
+                  <Shield className="w-3.5 h-3.5" />
+                  <span>Ver todos los usuarios (Admin)</span>
+                </Link>
+              )}
             </div>
-          )}
+
+            <form onSubmit={manejarAgregarTracking} className="grid sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-4">
+                <input
+                  type="text"
+                  required
+                  value={codigoGuia}
+                  onChange={(e) => setCodigoGuia(e.target.value)}
+                  placeholder="Número de tracking (Ej. 1Z999...)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-blue-700"
+                />
+              </div>
+
+              <div className="sm:col-span-4">
+                <input
+                  type="text"
+                  required
+                  value={descripcion}
+                  onChange={(e) => setDescripcion(e.target.value)}
+                  placeholder="Contenido (Ej. Zapatos Amazon)"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-700"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <select
+                  value={transportista}
+                  onChange={(e) => setTransportista(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:outline-none focus:border-blue-700"
+                >
+                  <option value="Amazon / Tienda">Amazon</option>
+                  <option value="USPS">USPS</option>
+                  <option value="UPS">UPS</option>
+                  <option value="FedEx">FedEx</option>
+                  <option value="DHL / China">DHL / China</option>
+                  <option value="Otro">Otro</option>
+                </select>
+              </div>
+
+              <div className="sm:col-span-2">
+                <button
+                  type="submit"
+                  disabled={guardando}
+                  className="w-full h-full bg-[#071d54] hover:bg-blue-900 disabled:opacity-60 text-white font-bold text-xs py-2.5 px-4 rounded-xl transition cursor-pointer"
+                >
+                  {guardando ? 'Guardando...' : 'Guardar'}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div>
+            <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-slate-900">
+              <Package className="w-6 h-6 text-blue-700" />
+              Mis Códigos de Tracking Registrados ({misTrackings.length})
+            </h2>
+
+            {cargandoLista ? (
+              <p className="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">
+                Cargando tus paquetes...
+              </p>
+            ) : misTrackings.length === 0 ? (
+              <p className="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">
+                Aún no has registrado códigos de tracking en tu cuenta. Usa el formulario de arriba para guardar el primero.
+              </p>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-4">
+                {misTrackings.map((pkg) => (
+                  <div
+                    key={pkg.id}
+                    className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-3"
+                  >
+                    <div>
+                      <div className="flex justify-between items-start gap-2 mb-2">
+                        <span className="font-extrabold text-[#071d54] text-sm break-all">
+                          {pkg.codigo_guia}
+                        </span>
+                        <span className="text-[11px] font-bold bg-blue-50 text-blue-800 border border-blue-200 px-2.5 py-0.5 rounded-full whitespace-nowrap">
+                          {pkg.estado}
+                        </span>
+                      </div>
+                      <p className="text-sm font-semibold text-slate-800">
+                        {pkg.descripcion}
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        Transportista: {pkg.transportista} •{' '}
+                        {new Date(pkg.created_at).toLocaleDateString('es-NI')}
+                      </p>
+                    </div>
+
+                    <div className="pt-2 border-t border-slate-100 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => eliminarTracking(pkg.id)}
+                        className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-800 font-semibold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Eliminar</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       ) : (
         <div className="bg-blue-50 border border-blue-200 p-5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <UserCheck className="w-6 h-6 text-[#071d54] shrink-0" />
             <p className="text-sm text-blue-950">
-              ¿Tienes cuenta en {NOMBRE_AGENCIA}? Inicia sesión para guardar tus guías frecuentes.
+              Crea tu cuenta o inicia sesión en {NOMBRE_AGENCIA} para depositar y ver tus códigos de tracking guardados a tu nombre.
             </p>
           </div>
           <Link
             href="/login"
             className="bg-[#071d54] hover:bg-blue-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl whitespace-nowrap"
           >
-            Ir a Inicio de Sesión
+            Crear cuenta / Iniciar sesión
           </Link>
         </div>
       )}
