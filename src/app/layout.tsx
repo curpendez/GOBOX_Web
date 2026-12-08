@@ -2,7 +2,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import Navbar from '@/components/Navbar';
-import Chatbot from '@/components/Chatbot';
+import AsistenteIA from '@/components/AsistenteIA';
 import LogoCGL from '@/components/LogoCGL';
 import { AuthProvider } from '@/context/AuthContext';
 import {
@@ -57,7 +57,7 @@ export default function RootLayout({
               </div>
             </div>
           </footer>
-          <Chatbot />
+          <AsistenteIA />
         </AuthProvider>
       </body>
     </html>

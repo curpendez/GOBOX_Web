@@ -1,13 +1,16 @@
+// src/context/AuthContext.tsx
 'use client';
 
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+
 export interface Usuario {
   id: string;
   nombre: string;
   email: string;
   rol: 'cliente' | 'admin';
+  codigo_cliente: string;
 }
 
 interface AuthContextType {
@@ -27,7 +30,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const cargarPerfil = useCallback(async (userId: string, emailFallback: string) => {
     const { data, error } = await supabase
       .from('perfiles')
-      .select('id, nombre, email, rol')
+      .select('id, nombre, email, rol, codigo_cliente')
       .eq('id', userId)
       .maybeSingle();
 
@@ -41,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         nombre: data.nombre,
         email: data.email,
         rol: data.rol === 'admin' ? 'admin' : 'cliente',
+        codigo_cliente: data.codigo_cliente || '000AAA',
       });
     } else {
       setUsuario({
@@ -48,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         nombre: emailFallback.split('@')[0],
         email: emailFallback,
         rol: 'cliente',
+        codigo_cliente: 'PENDIENTE',
       });
     }
   }, []);
@@ -86,12 +91,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) return error.message;
 
     if (data.user) {
-      await supabase.from('perfiles').upsert({
-        id: data.user.id,
-        nombre: nombre.trim(),
-        email: email.trim().toLowerCase(),
-        rol: 'cliente',
-      });
+      await supabase.from('perfiles').upsert(
+        {
+          id: data.user.id,
+          nombre: nombre.trim(),
+          email: email.trim().toLowerCase(),
+          rol: 'cliente',
+        },
+        { onConflict: 'id' }
+      );
       await cargarPerfil(data.user.id, data.user.email || '');
     }
     return null;
