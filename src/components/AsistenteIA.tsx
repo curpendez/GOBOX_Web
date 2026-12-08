@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { MessageSquare, X, Send, Sparkles, Loader2 } from 'lucide-react';
+import { MessageSquare, X, Send, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { NOMBRE_AGENCIA } from '@/config/agencia';
 
@@ -19,7 +19,7 @@ export default function AsistenteIA() {
   const [mensajes, setMensajes] = useState<Mensaje[]>([
     {
       rol: 'model',
-      texto: `¡Hola! Soy el asistente virtual de ${NOMBRE_AGENCIA}. ¿En qué te puedo ayudar con tus envíos aéreos, marítimos o el registro de tus pedidos?`,
+      texto: `¡Hola! Qué tal, ¿en qué te echo una mano con tus pedidos o envíos en ${NOMBRE_AGENCIA}?`,
     },
   ]);
 
@@ -85,27 +85,25 @@ export default function AsistenteIA() {
     <div className="fixed bottom-5 right-5 z-50">
       {abierto ? (
         <div className="w-[340px] sm:w-[380px] h-[480px] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
-          {/* Cabecera */}
-          <div className="bg-[#071d54] text-white px-4 py-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-amber-400" />
+          <div className="bg-[#071d54] border-b-2 border-red-600 text-white px-4 py-3.5 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" />
               <div>
-                <p className="text-sm font-extrabold leading-tight">Asistente {NOMBRE_AGENCIA}</p>
-                <p className="text-[11px] text-blue-200">Impulsado por Gemini AI</p>
+                <p className="text-sm font-extrabold leading-tight">{NOMBRE_AGENCIA}</p>
+                <p className="text-[11px] text-blue-200">Atención en línea</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setAbierto(false)}
-              className="text-slate-300 hover:text-white p-1 rounded-lg cursor-pointer"
+              className="text-blue-200 hover:text-white p-1 rounded-lg cursor-pointer"
               aria-label="Cerrar chat"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
 
-          {/* Mensajes */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50">
+          <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-slate-50/70">
             {mensajes.map((m, idx) => (
               <div
                 key={idx}
@@ -126,7 +124,7 @@ export default function AsistenteIA() {
             {enviando && (
               <div className="flex justify-start">
                 <div className="bg-white border border-slate-200 px-3.5 py-2.5 rounded-2xl rounded-bl-sm text-xs text-slate-500 flex items-center gap-2">
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700" />
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-red-600" />
                   <span>Escribiendo...</span>
                 </div>
               </div>
@@ -134,7 +132,6 @@ export default function AsistenteIA() {
             <div ref={finChatRef} />
           </div>
 
-          {/* Input */}
           <form
             onSubmit={enviarMensaje}
             className="p-3 bg-white border-t border-slate-200 flex items-center gap-2"
@@ -144,12 +141,12 @@ export default function AsistenteIA() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Escribe tu consulta..."
-              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-blue-700"
+              className="flex-1 px-3.5 py-2 rounded-xl border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-[#071d54]"
             />
             <button
               type="submit"
               disabled={enviando || !input.trim()}
-              className="bg-[#071d54] hover:bg-blue-900 disabled:opacity-50 text-white p-2.5 rounded-xl transition cursor-pointer"
+              className="bg-[#071d54] hover:bg-red-600 disabled:opacity-50 text-white p-2.5 rounded-xl transition-colors cursor-pointer"
               aria-label="Enviar"
             >
               <Send className="w-4 h-4" />
@@ -160,10 +157,10 @@ export default function AsistenteIA() {
         <button
           type="button"
           onClick={() => setAbierto(true)}
-          className="bg-[#071d54] hover:bg-blue-900 text-white px-4 py-3.5 rounded-full shadow-xl flex items-center gap-2 font-bold text-xs transition cursor-pointer"
+          className="bg-[#071d54] hover:bg-blue-950 text-white border-b-2 border-red-600 px-4 py-3.5 rounded-full shadow-xl flex items-center gap-2.5 font-bold text-xs transition cursor-pointer"
         >
-          <MessageSquare className="w-5 h-5 text-amber-400" />
-          <span>Asistente IA</span>
+          <MessageSquare className="w-4 h-4 text-red-400" />
+          <span>Asistente en línea</span>
         </button>
       )}
     </div>
