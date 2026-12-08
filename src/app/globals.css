@@ -1,8 +1,19 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+@theme inline {
+  --font-serif: var(--font-serif-elegante), Georgia, serif;
+  --font-sans: var(--font-sans-principal), system-ui, sans-serif;
+  --font-mono: var(--font-mono-codigo), monospace;
+}
 
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  font-family: var(--font-sans-principal), system-ui, sans-serif;
+}
+
+h1, h2, .font-editorial {
+  font-family: var(--font-serif-elegante), Georgia, serif;
+}
+
+.font-codigo {
+  font-family: var(--font-mono-codigo), monospace;
 }

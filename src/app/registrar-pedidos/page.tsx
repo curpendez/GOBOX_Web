@@ -1,37 +1,25 @@
-// src/app/registrar-pedidos/page.tsx
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
-  Package,
   UserCheck,
   PlusCircle,
-  Trash2,
   Shield,
-  Plane,
-  Ship,
   Hash,
   UserPlus,
   User,
   CheckCircle2,
-  Database,
+  Search,
+  X,
+  ArrowRight,
+  Globe,
+  Plane,
+  Ship,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
 import { NOMBRE_AGENCIA } from '@/config/agencia';
-
-interface TrackingItem {
-  id: string;
-  user_id: string;
-  codigo_guia: string;
-  descripcion: string;
-  transportista: string;
-  tipo_envio: string;
-  registrado_por: string;
-  estado: string;
-  created_at: string;
-}
 
 interface ClienteMatch {
   id: string;
@@ -40,64 +28,51 @@ interface ClienteMatch {
   codigo_cliente: string;
 }
 
+interface PaqueteRecienGuardado {
+  codigo_guia: string;
+  descripcion: string;
+  transportista: string;
+  pais_origen: string;
+  tipo_envio: string;
+}
+
 const PLATAFORMAS = [
   'Amazon',
-  'AliExpress',
-  'eBay',
   'Shein',
+  'Alibaba',
   'Temu',
   'Sephora',
-  'Alibaba',
+  'AliExpress',
+  'eBay',
   'Nike',
+  'Apple',
   'Otras',
 ];
 
-export default function RegistrarPedidosPage() {
-  const { usuario, cargando } = useAuth();
-  const [misPedidos, setMisPedidos] = useState<TrackingItem[]>([]);
-  const [cargandoLista, setCargandoLista] = useState(false);
+const TRACKING_ENGINE_URL = 'https://everest.cargotrack.net/m/track.asp';
 
-  // Campos del formulario
+export default function RegistrarPaquetePage() {
+  const { usuario, cargando } = useAuth();
+
   const [codigoGuia, setCodigoGuia] = useState('');
   const [descripcion, setDescripcion] = useState('');
+  const [paisOrigen, setPaisOrigen] = useState<'Estados Unidos' | 'China'>('Estados Unidos');
+  const [tipoEnvio, setTipoEnvio] = useState<'Aéreo' | 'Marítimo'>('Aéreo');
   const [plataforma, setPlataforma] = useState('Amazon');
   const [otraPlataforma, setOtraPlataforma] = useState('');
-  const [tipoEnvio, setTipoEnvio] = useState<'Aéreo' | 'Marítimo'>('Aéreo');
   const [guardando, setGuardando] = useState(false);
-  const [mensajeExito, setMensajeExito] = useState('');
 
-  // Estados exclusivos para Administrador
+  const [recienGuardados, setRecienGuardados] = useState<PaqueteRecienGuardado[]>([]);
+  const [guiaRastreando, setGuiaRastreando] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState(false);
+
   const [modoRegistroAdmin, setModoRegistroAdmin] = useState<'propio' | 'cliente'>('propio');
   const [busquedaCodigo, setBusquedaCodigo] = useState('');
   const [clientesCoincidentes, setClientesCoincidentes] = useState<ClienteMatch[]>([]);
   const [clienteSeleccionado, setClienteSeleccionado] = useState<ClienteMatch | null>(null);
   const [buscandoClientes, setBuscandoClientes] = useState(false);
+  const [avisoAdmin, setAvisoAdmin] = useState('');
 
-  const cargarMisPedidos = useCallback(async () => {
-    if (!usuario?.id) return;
-    setCargandoLista(true);
-    const { data, error } = await supabase
-      .from('trackings')
-      .select('id, user_id, codigo_guia, descripcion, transportista, tipo_envio, registrado_por, estado, created_at')
-      .eq('user_id', usuario.id)
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      console.error('Error cargando pedidos:', error.message);
-    }
-    if (data) setMisPedidos(data);
-    setCargandoLista(false);
-  }, [usuario?.id]);
-
-  useEffect(() => {
-    if (usuario?.id) {
-      cargarMisPedidos();
-    } else {
-      setMisPedidos([]);
-    }
-  }, [usuario?.id, cargarMisPedidos]);
-
-  // Búsqueda en tiempo real de clientes por código único de 6 dígitos (solo admin)
   useEffect(() => {
     if (usuario?.rol !== 'admin' || modoRegistroAdmin !== 'cliente') {
       setClientesCoincidentes([]);
@@ -127,7 +102,15 @@ export default function RegistrarPedidosPage() {
     return () => clearTimeout(timer);
   }, [busquedaCodigo, usuario?.rol, modoRegistroAdmin]);
 
-  const manejarGuardarPedido = async (e: React.FormEvent) => {
+  const abrirRastreoRapido = (guia: string) => {
+    setGuiaRastreando(guia);
+    setCopiado(false);
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(guia).then(() => setCopiado(true)).catch(() => {});
+    }
+  };
+
+  const manejarGuardarPaquete = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!usuario?.id || !codigoGuia.trim() || !descripcion.trim()) return;
 
@@ -135,7 +118,7 @@ export default function RegistrarPedidosPage() {
       plataforma === 'Otras' ? otraPlataforma.trim() : plataforma;
 
     if (plataforma === 'Otras' && !plataformaFinal) {
-      alert('Por favor escribe el nombre de la página o tienda.');
+      alert('Por favor escribe el nombre de la plataforma o tienda.');
       return;
     }
 
@@ -143,87 +126,86 @@ export default function RegistrarPedidosPage() {
       usuario.rol === 'admin' && modoRegistroAdmin === 'cliente';
 
     if (esAdminParaCliente && !clienteSeleccionado) {
-      alert('Selecciona un cliente válido de la lista desplegable usando su código de 6 dígitos.');
+      alert('Selecciona un cliente válido usando su código único de 6 dígitos.');
       return;
     }
 
-    const userIdDestino = esAdminParaCliente
-      ? clienteSeleccionado!.id
-      : usuario.id;
-
+    const userIdDestino = esAdminParaCliente ? clienteSeleccionado!.id : usuario.id;
     const registradoPorValor = esAdminParaCliente ? 'Administrador' : 'Cliente';
+    const guiaLimpia = codigoGuia.trim().toUpperCase();
 
     setGuardando(true);
-    setMensajeExito('');
+    setAvisoAdmin('');
 
     const { error } = await supabase.from('trackings').insert({
       user_id: userIdDestino,
-      codigo_guia: codigoGuia.trim().toUpperCase(),
+      codigo_guia: guiaLimpia,
       descripcion: descripcion.trim(),
       transportista: plataformaFinal,
+      pais_origen: paisOrigen,
       tipo_envio: tipoEnvio,
       registrado_por: registradoPorValor,
       estado: 'Pre-alertado',
     });
 
     if (error) {
-      alert(`Error al registrar pedido: ${error.message}`);
+      alert(`Error al guardar el paquete: ${error.message}`);
     } else {
+      setRecienGuardados((prev) => [
+        {
+          codigo_guia: guiaLimpia,
+          descripcion: descripcion.trim(),
+          transportista: plataformaFinal,
+          pais_origen: paisOrigen,
+          tipo_envio: tipoEnvio,
+        },
+        ...prev,
+      ]);
+
       setCodigoGuia('');
       setDescripcion('');
       setOtraPlataforma('');
+
       if (esAdminParaCliente) {
-        setMensajeExito(
-          `Pedido registrado correctamente a nombre de ${clienteSeleccionado!.nombre} (${clienteSeleccionado!.codigo_cliente}).`
+        setAvisoAdmin(
+          `Paquete ${guiaLimpia} asignado a ${clienteSeleccionado!.nombre} (${clienteSeleccionado!.codigo_cliente}).`
         );
         setClienteSeleccionado(null);
         setBusquedaCodigo('');
         setClientesCoincidentes([]);
-      } else {
-        setMensajeExito('Pedido registrado correctamente en tu cuenta.');
-        await cargarMisPedidos();
       }
     }
     setGuardando(false);
   };
 
-  const eliminarPedido = async (id: string) => {
-    const { error } = await supabase.from('trackings').delete().eq('id', id);
-    if (error) {
-      alert(`Error al eliminar: ${error.message}`);
-    } else {
-      await cargarMisPedidos();
-    }
-  };
-
   if (cargando) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-12 text-center text-sm text-slate-500">
-        Cargando información de tu cuenta...
+      <div className="max-w-4xl mx-auto px-6 py-16 text-center text-xs font-bold uppercase tracking-widest text-[#071d54]/60">
+        Cargando formulario...
       </div>
     );
   }
 
   if (!usuario) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-12">
-        <div className="bg-blue-50 border border-blue-200 p-6 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <UserCheck className="w-7 h-7 text-[#071d54] shrink-0" />
+      <div className="max-w-3xl mx-auto px-6 py-14">
+        <div className="bg-white border-t-4 border-red-600 border-x border-b border-slate-200 p-8 rounded-2xl shadow-sm flex flex-col sm:flex-row items-center justify-between gap-6">
+          <div className="flex items-start gap-4">
+            <UserCheck className="w-8 h-8 text-[#071d54] shrink-0 mt-0.5" />
             <div>
-              <h1 className="font-extrabold text-blue-950 text-base">
-                Inicia sesión para registrar tus pedidos
+              <h1 className="font-serif text-2xl font-bold text-[#071d54]">
+                Inicia sesión para registrar tus paquetes
               </h1>
-              <p className="text-sm text-blue-900 mt-0.5">
-                Obtén tu código único de 6 dígitos en {NOMBRE_AGENCIA} y registra tus compras aéreas o marítimas.
+              <p className="text-sm text-slate-600 mt-1">
+                Obtén tu código único de casillero en {NOMBRE_AGENCIA} para envíos desde Estados Unidos y China.
               </p>
             </div>
           </div>
           <Link
             href="/login"
-            className="bg-[#071d54] hover:bg-blue-900 text-white text-xs font-bold px-5 py-3 rounded-xl whitespace-nowrap"
+            className="bg-[#071d54] hover:bg-red-600 text-white text-xs font-bold px-6 py-3.5 rounded-xl whitespace-nowrap transition-colors"
           >
-            Crear cuenta / Iniciar sesión
+            Ingresar / Crear cuenta
           </Link>
         </div>
       </div>
@@ -231,52 +213,50 @@ export default function RegistrarPedidosPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10 space-y-8">
-      {/* Cabecera con Código Único de Cliente */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+      <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 flex items-center gap-2">
-            <PlusCircle className="w-7 h-7 text-blue-700" />
-            Registrar Pedidos
+          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-red-600">
+            Pre-alerta de Envíos
+          </p>
+          <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#071d54] mt-1 flex items-center gap-2.5">
+            <PlusCircle className="w-7 h-7 text-[#071d54]" />
+            Registrar Paquete
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Hola, <span className="font-bold text-slate-900">{usuario.nombre}</span>. Registra tus compras para darles seguimiento en bodega.
+            Cliente: <span className="font-bold text-[#071d54]">{usuario.nombre}</span>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="bg-slate-900 text-white px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-sm">
-            <Hash className="w-4 h-4 text-amber-400" />
+          <div className="bg-[#071d54] text-white px-4 py-2.5 rounded-xl flex items-center gap-2.5 shadow-sm">
+            <Hash className="w-4 h-4 text-red-400" />
             <div>
-              <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
-                Tu Código de Casillero
+              <p className="text-[10px] uppercase tracking-[0.18em] text-blue-200 font-bold">
+                Código Único
               </p>
-              <p className="text-base font-black tracking-widest text-amber-300">
+              <p className="font-mono text-base font-bold tracking-[0.2em] text-white">
                 {usuario.codigo_cliente}
               </p>
             </div>
           </div>
 
-          {usuario.rol === 'admin' && (
-            <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 bg-amber-100 text-amber-950 border border-amber-300 text-xs font-bold px-3.5 py-2.5 rounded-xl hover:bg-amber-200 transition"
-            >
-              <Database className="w-4 h-4" />
-              <span>Base de Datos (Admin)</span>
-            </Link>
-          )}
+          <Link
+            href="/mis-pedidos"
+            className="inline-flex items-center gap-2 border border-slate-300 bg-white hover:border-[#071d54] text-[#071d54] text-xs font-bold px-4 py-3 rounded-xl transition"
+          >
+            <span>Ver Mis Pedidos</span>
+            <ArrowRight className="w-3.5 h-3.5 text-red-600" />
+          </Link>
         </div>
       </div>
 
-      {/* Formulario de Registro */}
       <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-sm space-y-6">
-        {/* Selector exclusivo para Administrador */}
         {usuario.rol === 'admin' && (
-          <div className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-4">
-            <div className="flex items-center gap-2 text-amber-950 font-extrabold text-sm">
-              <Shield className="w-4 h-4 text-amber-700" />
-              <span>Modo Administrador: ¿Para quién es este pedido?</span>
+          <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-4">
+            <div className="flex items-center gap-2 text-[#071d54] font-extrabold text-xs uppercase tracking-wider">
+              <Shield className="w-4 h-4 text-red-600" />
+              <span>Control Administrativo: Destinatario del Registro</span>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">
@@ -290,11 +270,11 @@ export default function RegistrarPedidosPage() {
                 className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold border transition cursor-pointer ${
                   modoRegistroAdmin === 'propio'
                     ? 'bg-[#071d54] text-white border-[#071d54]'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    : 'bg-white text-[#071d54] border-slate-300 hover:border-[#071d54]'
                 }`}
               >
                 <User className="w-4 h-4" />
-                <span>Registrar como pedido propio</span>
+                <span>Mi paquete personal</span>
               </button>
 
               <button
@@ -302,19 +282,19 @@ export default function RegistrarPedidosPage() {
                 onClick={() => setModoRegistroAdmin('cliente')}
                 className={`flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold border transition cursor-pointer ${
                   modoRegistroAdmin === 'cliente'
-                    ? 'bg-[#071d54] text-white border-[#071d54]'
-                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    ? 'bg-red-600 text-white border-red-600'
+                    : 'bg-white text-[#071d54] border-slate-300 hover:border-red-600'
                 }`}
               >
                 <UserPlus className="w-4 h-4" />
-                <span>Registrar a nombre de un cliente</span>
+                <span>Asignar a un cliente</span>
               </button>
             </div>
 
             {modoRegistroAdmin === 'cliente' && (
-              <div className="relative space-y-2 pt-1">
-                <label className="block text-xs font-bold text-slate-700">
-                  Buscar cliente por código único (6 dígitos: 3 números y 3 letras, ej. 482KLP)
+              <div className="space-y-2 pt-1">
+                <label className="block text-xs font-bold text-[#071d54]">
+                  Código único del cliente (6 dígitos: 3 números y 3 letras)
                 </label>
                 <input
                   type="text"
@@ -324,8 +304,8 @@ export default function RegistrarPedidosPage() {
                     setBusquedaCodigo(e.target.value.toUpperCase());
                     setClienteSeleccionado(null);
                   }}
-                  placeholder="Escribe el código de 6 dígitos..."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold tracking-widest uppercase focus:outline-none focus:border-blue-700"
+                  placeholder="Ej. 482KLP"
+                  className="font-mono w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold tracking-[0.2em] uppercase focus:outline-none focus:border-[#071d54]"
                 />
 
                 {buscandoClientes && (
@@ -346,10 +326,10 @@ export default function RegistrarPedidosPage() {
                         className="w-full text-left px-4 py-2.5 hover:bg-blue-50 transition flex items-center justify-between cursor-pointer"
                       >
                         <div>
-                          <p className="text-sm font-bold text-slate-900">{cli.nombre}</p>
+                          <p className="text-sm font-bold text-[#071d54]">{cli.nombre}</p>
                           <p className="text-xs text-slate-500">{cli.email}</p>
                         </div>
-                        <span className="bg-slate-900 text-amber-300 text-xs font-black px-2.5 py-1 rounded-lg tracking-wider">
+                        <span className="font-mono bg-[#071d54] text-white text-xs font-bold px-2.5 py-1 rounded-lg tracking-widest">
                           {cli.codigo_cliente}
                         </span>
                       </button>
@@ -358,10 +338,10 @@ export default function RegistrarPedidosPage() {
                 )}
 
                 {clienteSeleccionado && (
-                  <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 px-3.5 py-2 rounded-xl text-xs text-emerald-950">
+                  <div className="flex items-center justify-between bg-white border border-blue-300 px-3.5 py-2.5 rounded-xl text-xs text-[#071d54]">
                     <span className="flex items-center gap-1.5 font-bold">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      Cliente seleccionado: {clienteSeleccionado.nombre} ({clienteSeleccionado.codigo_cliente})
+                      <CheckCircle2 className="w-4 h-4 text-red-600" />
+                      Cliente: {clienteSeleccionado.nombre} ({clienteSeleccionado.codigo_cliente})
                     </span>
                     <button
                       type="button"
@@ -380,17 +360,17 @@ export default function RegistrarPedidosPage() {
           </div>
         )}
 
-        {mensajeExito && (
-          <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-bold px-4 py-3 rounded-xl flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{mensajeExito}</span>
+        {avisoAdmin && (
+          <div className="bg-blue-50 border border-blue-200 text-[#071d54] text-xs font-bold px-4 py-3 rounded-xl flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-red-600 shrink-0" />
+            <span>{avisoAdmin}</span>
           </div>
         )}
 
-        <form onSubmit={manejarGuardarPedido} className="space-y-4">
+        <form onSubmit={manejarGuardarPaquete} className="space-y-5">
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label className="block text-xs font-bold text-[#071d54] mb-1.5">
                 Número de Tracking *
               </label>
               <input
@@ -399,34 +379,62 @@ export default function RegistrarPedidosPage() {
                 value={codigoGuia}
                 onChange={(e) => setCodigoGuia(e.target.value)}
                 placeholder="Ej. 1Z999AA10123456784"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:border-blue-700"
+                className="font-mono w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold uppercase focus:outline-none focus:border-[#071d54]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Contenido del paquete *
+              <label className="block text-xs font-bold text-[#071d54] mb-1.5">
+                Descripción del Contenido *
               </label>
               <input
                 type="text"
                 required
                 value={descripcion}
                 onChange={(e) => setDescripcion(e.target.value)}
-                placeholder="Ej. Zapatos deportivos y ropa"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-blue-700"
+                placeholder="Ej. Calzado deportivo y accesorios"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#071d54]"
               />
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
+              <label className="block text-xs font-bold text-[#071d54] mb-1.5">
+                País de Origen *
+              </label>
+              <select
+                value={paisOrigen}
+                onChange={(e) => setPaisOrigen(e.target.value as 'Estados Unidos' | 'China')}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#071d54] bg-white focus:outline-none focus:border-[#071d54]"
+              >
+                <option value="Estados Unidos">Estados Unidos</option>
+                <option value="China">China</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#071d54] mb-1.5">
+                Modalidad de Envío *
+              </label>
+              <select
+                value={tipoEnvio}
+                onChange={(e) => setTipoEnvio(e.target.value as 'Aéreo' | 'Marítimo')}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#071d54] bg-white focus:outline-none focus:border-[#071d54]"
+              >
+                <option value="Aéreo">Aéreo</option>
+                <option value="Marítimo">Marítimo</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#071d54] mb-1.5">
                 Plataforma / Tienda *
               </label>
               <select
                 value={plataforma}
                 onChange={(e) => setPlataforma(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:border-blue-700"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-[#071d54] bg-white focus:outline-none focus:border-[#071d54]"
               >
                 {PLATAFORMAS.map((item) => (
                   <option key={item} value={item}>
@@ -435,27 +443,12 @@ export default function RegistrarPedidosPage() {
                 ))}
               </select>
             </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Modalidad de Envío *
-              </label>
-              <select
-                value={tipoEnvio}
-                onChange={(e) => setTipoEnvio(e.target.value as 'Aéreo' | 'Marítimo')}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:border-blue-700"
-              >
-                <option value="Aéreo">Aéreo</option>
-                <option value="Marítimo">Marítimo</option>
-              </select>
-            </div>
           </div>
 
-          {/* Campo condicional si elige "Otras" */}
           {plataforma === 'Otras' && (
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Escribe el nombre de la página o tienda *
+              <label className="block text-xs font-bold text-[#071d54] mb-1.5">
+                Nombre de la página o tienda *
               </label>
               <input
                 type="text"
@@ -463,99 +456,120 @@ export default function RegistrarPedidosPage() {
                 value={otraPlataforma}
                 onChange={(e) => setOtraPlataforma(e.target.value)}
                 placeholder="Ej. Walmart, BestBuy, Fashion Nova..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-blue-400 bg-blue-50/30 text-sm font-semibold focus:outline-none focus:border-blue-700"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-red-300 bg-red-50/30 text-sm font-semibold focus:outline-none focus:border-red-600"
               />
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={guardando}
-            className="w-full sm:w-auto bg-[#071d54] hover:bg-blue-900 disabled:opacity-60 text-white font-bold text-sm py-3 px-6 rounded-xl transition cursor-pointer"
-          >
-            {guardando ? 'Registrando pedido...' : 'Guardar Pedido'}
-          </button>
+          <div className="pt-2 flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={guardando}
+              className="bg-[#071d54] hover:bg-red-600 disabled:opacity-60 text-white font-bold text-xs uppercase tracking-[0.14em] py-3.5 px-7 rounded-xl transition-colors cursor-pointer"
+            >
+              {guardando ? 'Guardando paquete...' : 'Guardar Paquete'}
+            </button>
+          </div>
         </form>
       </div>
 
-      {/* Listado de Pedidos Propios con doble insignia */}
-      <div className="space-y-4">
-        <h2 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
-          <Package className="w-6 h-6 text-blue-700" />
-          Mis Pedidos Registrados ({misPedidos.length})
-        </h2>
+      {recienGuardados.length > 0 && (
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-2xl font-bold text-[#071d54]">
+              Paquetes Guardados Recientemente
+            </h2>
+            <Link
+              href="/mis-pedidos"
+              className="text-xs font-bold text-red-600 hover:underline"
+            >
+              Ir a Mis Pedidos →
+            </Link>
+          </div>
 
-        {cargandoLista ? (
-          <p className="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">
-            Cargando tus pedidos...
-          </p>
-        ) : misPedidos.length === 0 ? (
-          <p className="bg-white p-6 rounded-2xl border border-slate-200 text-sm text-slate-500">
-            Aún no tienes pedidos registrados en tu cuenta.
-          </p>
-        ) : (
-          <div className="grid sm:grid-cols-2 gap-4">
-            {misPedidos.map((pkg) => (
+          <div className="divide-y divide-slate-100">
+            {recienGuardados.map((item, index) => (
               <div
-                key={pkg.id}
-                className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between space-y-3"
+                key={`${item.codigo_guia}-${index}`}
+                className="py-3.5 flex flex-wrap items-center justify-between gap-4"
               >
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-extrabold text-[#071d54] text-sm break-all">
-                      {pkg.codigo_guia}
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold text-sm text-[#071d54]">
+                      {item.codigo_guia}
                     </span>
-
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-slate-100 text-slate-800 px-2.5 py-0.5 rounded-full">
-                      {pkg.tipo_envio === 'Marítimo' ? (
-                        <Ship className="w-3 h-3 text-blue-700" />
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-blue-50 text-[#071d54] px-2.5 py-0.5 rounded-full">
+                      <Globe className="w-3 h-3 text-red-600" />
+                      {item.pais_origen}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-slate-100 text-slate-700 px-2.5 py-0.5 rounded-full">
+                      {item.tipo_envio === 'Marítimo' ? (
+                        <Ship className="w-3 h-3 text-[#071d54]" />
                       ) : (
-                        <Plane className="w-3 h-3 text-blue-700" />
+                        <Plane className="w-3 h-3 text-[#071d54]" />
                       )}
-                      {pkg.tipo_envio}
+                      {item.tipo_envio}
                     </span>
                   </div>
-
-                  {/* Pestañas / Insignias separadas: Registrado por + Estado */}
-                  <div className="flex flex-wrap gap-1.5">
-                    <span className="text-[11px] font-bold bg-purple-50 text-purple-800 border border-purple-200 px-2.5 py-0.5 rounded-full">
-                      Registrado por: {pkg.registrado_por}
-                    </span>
-                    <span
-                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                        pkg.estado === 'Entregado'
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          : 'bg-blue-50 text-blue-800 border-blue-200'
-                      }`}
-                    >
-                      Estado: {pkg.estado}
-                    </span>
-                  </div>
-
-                  <p className="text-sm font-semibold text-slate-800 pt-1">
-                    {pkg.descripcion}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Tienda: {pkg.transportista} •{' '}
-                    {new Date(pkg.created_at).toLocaleDateString('es-NI')}
+                  <p className="text-xs text-slate-600">
+                    {item.descripcion} • <span className="font-bold">{item.transportista}</span>
                   </p>
                 </div>
 
-                <div className="pt-2 border-t border-slate-100 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => eliminarPedido(pkg.id)}
-                    className="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-800 font-semibold cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Eliminar</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => abrirRastreoRapido(item.codigo_guia)}
+                  className="inline-flex items-center gap-1.5 bg-[#071d54] hover:bg-red-600 text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors cursor-pointer"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Rastrear ahora</span>
+                </button>
               </div>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {guiaRastreando && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-2xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+            <div className="bg-[#071d54] border-b-2 border-red-600 text-white px-5 py-4 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-blue-200">
+                  Consulta Rápida de Guía
+                </p>
+                <p className="font-mono text-sm font-bold tracking-wider">
+                  {guiaRastreando}{' '}
+                  {copiado && (
+                    <span className="ml-2 text-[10px] bg-red-600 text-white px-2 py-0.5 rounded font-sans">
+                      Copiado al portapapeles
+                    </span>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuiaRastreando(null)}
+                className="text-blue-200 hover:text-white p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 bg-slate-50 text-xs text-slate-600 border-b border-slate-200">
+              El código <span className="font-mono font-bold text-[#071d54]">{guiaRastreando}</span> ya fue copiado. Pégalo en el buscador inferior para ver su estado en vivo:
+            </div>
+
+            <div className="w-full h-[380px] overflow-hidden bg-white">
+              <iframe
+                src={TRACKING_ENGINE_URL}
+                title={`Rastreo ${guiaRastreando}`}
+                className="w-full h-[440px] -mt-[62px] border-0 bg-white"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
