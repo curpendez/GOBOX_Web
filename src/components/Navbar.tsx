@@ -14,6 +14,8 @@ const ENLACES_MENU = [
   { href: '/registrar-pedidos', label: 'Registrar paquete' },
   { href: '/mis-pedidos', label: 'Mis Pedidos' },
   { href: '/cotizar', label: 'Cotizar' },
+  { href: '/novedades', label: 'Novedades' },
+  { href: '/puntos', label: 'Puntos' },
   { href: '/contacto', label: 'Contacto' },
 ];
 
@@ -23,29 +25,31 @@ export default function Navbar() {
   const [menuAbierto, setMenuAbierto] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-      <div className="h-1 bg-gradient-to-r from-[#071d54] via-[#071d54] to-red-600" />
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 w-full bg-white border-b border-slate-200 shadow-sm">
+      <div className="h-1 w-full bg-gradient-to-r from-[#071d54] via-[#071d54] to-red-600" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+        {/* Marca */}
         <Link href="/" className="flex items-center gap-3 shrink-0">
           <LogoCGL className="w-10 h-10 rounded-lg border border-slate-200" />
           <div className="leading-tight">
-            <span className="font-serif font-bold text-lg tracking-[0.12em] uppercase text-[#071d54] block">
+            <span className="font-serif font-bold text-base sm:text-lg tracking-[0.12em] uppercase text-[#071d54] block">
               {NOMBRE_AGENCIA}
             </span>
-            <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-red-600 block">
+            <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-red-600 block">
               International Logistics
             </span>
           </div>
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-1">
+        {/* Navegación Escritorio */}
+        <nav className="hidden xl:flex items-center gap-1 flex-wrap">
           {ENLACES_MENU.map((item) => {
             const activo = pathname === item.href;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold tracking-wide transition ${
+                className={`px-3 py-2 rounded-xl text-xs font-bold tracking-wide transition ${
                   activo
                     ? 'bg-[#071d54] text-white shadow-sm'
                     : 'text-[#071d54] hover:bg-blue-50'
@@ -59,7 +63,7 @@ export default function Navbar() {
           {usuario?.rol === 'admin' && (
             <Link
               href="/admin"
-              className={`ml-1 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition ${
+              className={`ml-1 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold border transition ${
                 pathname === '/admin'
                   ? 'bg-red-600 text-white border-red-600'
                   : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
@@ -71,7 +75,8 @@ export default function Navbar() {
           )}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-3">
+        {/* Sesión Escritorio */}
+        <div className="hidden xl:flex items-center gap-3 shrink-0">
           {usuario ? (
             <div className="flex items-center gap-3">
               <div className="text-right">
@@ -102,18 +107,20 @@ export default function Navbar() {
           )}
         </div>
 
+        {/* Botón Móvil / Tablet */}
         <button
           type="button"
           onClick={() => setMenuAbierto(!menuAbierto)}
-          className="lg:hidden p-2 rounded-xl border border-slate-200 text-[#071d54]"
+          className="xl:hidden p-2.5 rounded-xl border border-slate-300 text-[#071d54] hover:bg-slate-50 cursor-pointer"
           aria-label="Abrir menú"
         >
           {menuAbierto ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
       </div>
 
+      {/* Menú Desplegable Móvil / Tablet */}
       {menuAbierto && (
-        <div className="lg:hidden bg-white border-t border-slate-200 px-4 py-4 space-y-2 shadow-lg">
+        <div className="xl:hidden bg-white border-t border-slate-200 px-4 py-4 space-y-1.5 shadow-lg">
           {ENLACES_MENU.map((item) => {
             const activo = pathname === item.href;
             return (
@@ -136,13 +143,14 @@ export default function Navbar() {
             <Link
               href="/admin"
               onClick={() => setMenuAbierto(false)}
-              className="block px-4 py-2.5 rounded-xl text-xs font-extrabold bg-red-50 text-red-700 border border-red-200"
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold bg-red-50 text-red-700 border border-red-200"
             >
-              Base de Datos (Admin)
+              <Database className="w-3.5 h-3.5" />
+              <span>Base de Datos (Admin)</span>
             </Link>
           )}
 
-          <div className="pt-2 border-t border-slate-100">
+          <div className="pt-3 mt-2 border-t border-slate-100">
             {usuario ? (
               <div className="flex items-center justify-between px-2 py-1">
                 <div>
@@ -157,7 +165,7 @@ export default function Navbar() {
                     cerrarSesion();
                     setMenuAbierto(false);
                   }}
-                  className="text-xs font-bold text-red-600 px-3 py-1.5 rounded-lg border border-red-200"
+                  className="text-xs font-bold text-red-600 px-3 py-1.5 rounded-lg border border-red-200 cursor-pointer"
                 >
                   Salir
                 </button>
