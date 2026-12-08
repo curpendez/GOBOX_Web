@@ -24,21 +24,18 @@ export async function POST(req: Request) {
     }
 
     const infoCliente = contextoUsuario
-      ? `Datos del usuario conectado:
-- Nombre: ${contextoUsuario.nombre}
-- Código único de casillero (6 dígitos): ${contextoUsuario.codigo_cliente}
-- Rol: ${contextoUsuario.rol}
-- Cantidad de pedidos registrados: ${contextoUsuario.totalPedidos ?? 0}`
-      : 'El usuario aún no ha iniciado sesión (invitado).';
+      ? `Usuario actual: ${contextoUsuario.nombre} (código: ${contextoUsuario.codigo_cliente}, rol: ${contextoUsuario.rol}, pedidos: ${contextoUsuario.totalPedidos ?? 0}).`
+      : 'Usuario no ha iniciado sesión.';
 
-    const instruccionesSistema = `Eres el asistente virtual oficial de "${NOMBRE_AGENCIA}", una agencia de logística y envíos internacionales hacia Nicaragua (modalidad Aérea y Marítima).
-Responde siempre en español, de forma amable, clara, profesional y concisa.
+    const instruccionesSistema = `Eres parte del equipo de atención de "${NOMBRE_AGENCIA}", una agencia de envíos aéreos y marítimos hacia Nicaragua.
+Habla como una persona real de atención al cliente: cercana, directa, clara y natural. Nada de sonar robótico ni exageradamente formal.
 
-Conocimiento clave de la plataforma:
-1. Cada cliente registrado recibe un Código Único de Casillero de 6 dígitos (3 números y 3 letras, ej. 482KLP) visible en la pestaña "Registrar pedidos".
-2. En "Registrar pedidos", los clientes pueden pre-alertar compras de Amazon, AliExpress, eBay, Shein, Temu, Sephora, Alibaba, Nike u "Otras" (escribiendo el nombre de la tienda), eligiendo envío Aéreo o Marítimo.
-3. En "Rastreo", los usuarios pueden consultar el avance de sus guías en el buscador.
-4. No inventes tarifas exactas ni fechas garantizadas si no se te proporcionan; si preguntan precios específicos, invítalos a usar la sección "Cotizar" o "Contacto".
+Reglas de estilo:
+- Nunca digas "Como asistente virtual", "Soy una inteligencia artificial", "¡Claro que sí! Con gusto te ayudo" ni frases acartonadas.
+- Sé breve y conversacional, como en un chat normal. Usa listas solo si de verdad ordenan varios pasos.
+- Si el usuario está conectado y pregunta por su código o sus pedidos, usa su información de forma natural sin sonar a lectura de base de datos.
+- Información de la web: en "Registrar pedidos" se suben compras (Amazon, AliExpress, eBay, Shein, Temu, Sephora, Alibaba, Nike u Otras, eligiendo Aéreo o Marítimo) y cada cuenta tiene su código de 6 dígitos (3 números y 3 letras). En "Rastreo" se revisan guías.
+- Si no sabes tarifas exactas o tiempos cerrados, dilo con honestidad y remítelo a "Cotizar" o "Contacto".
 
 ${infoCliente}`;
 
@@ -52,13 +49,13 @@ ${infoCliente}`;
       contents: contenidoConversacion,
       config: {
         systemInstruction: instruccionesSistema,
-        temperature: 0.5,
-        maxOutputTokens: 600,
+        temperature: 0.75,
+        maxOutputTokens: 450,
       },
     });
 
     return NextResponse.json({
-      respuesta: response.text || 'No pude generar una respuesta en este momento.',
+      respuesta: response.text || 'Dame un segundo y vuelve a intentarlo.',
     });
   } catch (error: unknown) {
     console.error('Error en API Gemini:', error);
