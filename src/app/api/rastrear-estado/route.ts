@@ -1,6 +1,14 @@
 import { NextResponse } from 'next/server';
 
 const TRACKING_ENGINE_URL = 'https://everest.cargotrack.net/m/track.asp';
+const TIMEOUT_MS = 4500;
+const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutos
+
+// Caché en memoria para respuestas inmediatas si recargan la página
+const cacheEstados = new Map<
+  string,
+  { estado: 'Entregado' | 'No entregado'; expira: number }
+>();
 
 function detectarSiFueEntregado(htmlTexto: string): boolean {
   const limpio = htmlTexto
@@ -19,22 +27,37 @@ function detectarSiFueEntregado(htmlTexto: string): boolean {
     return false;
   }
 
-  const patronesEntrega = [
-    /\bentregado\b/i,
-    /\bdelivered\b/i,
-    /\bentrega realizada\b/i,
-    /\bentregada\b/i,
-    /\breceived by\b/i,
-  ];
-
-  return patronesEntrega.some((regex) => regex.test(limpio));
+  return /\b(entregado|delivered|entrega realizada|entregada|received by)\b/i.test(
+    limpio
+  );
 }
 
-function extraerCamposFormulario(html: string, guia: string): URLSearchParams {
-  const params = new URLSearchParams();
+async function fetchConTimeout(
+  url: string,
+  options: RequestInit,
+  timeoutMs = TIMEOUT_MS
+): Promise<Response> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+  } finally {
+    clearTimeout(id);
+  }
+}
+
+function extraerCamposBase(html: string): {
+  campoGuia: string;
+  extras: Record<string, string>;
+} {
+  const extras: Record<string, string> = {};
+  let campoGuia = 'track';
   const inputRegex = /<input\b[^>]*>/gi;
   let match: RegExpExecArray | null;
-  let campoTextoAsignado = false;
 
   while ((match = inputRegex.exec(html)) !== null) {
     const tag = match[0];
@@ -48,35 +71,33 @@ function extraerCamposFormulario(html: string, guia: string): URLSearchParams {
     const value = valMatch ? valMatch[1] : '';
 
     if (type === 'text' || type === 'search') {
-      params.set(name, guia);
-      campoTextoAsignado = true;
+      campoGuia = name;
     } else if (type === 'hidden' || type === 'submit') {
-      params.set(name, value);
+      extras[name] = value;
     }
   }
 
-  // Asegurar nombres estándar de CargoTrack si no se detectaron dinámicamente
-  if (!campoTextoAsignado) {
-    params.set('track', guia);
-  }
-  if (!params.has('track')) params.set('track', guia);
-  if (!params.has('tracking')) params.set('tracking', guia);
-
-  return params;
+  return { campoGuia, extras };
 }
 
-async function consultarGuiaEnMotor(guia: string): Promise<'Entregado' | 'No entregado'> {
+async function obtenerSesionCompartida(): Promise<{
+  cookieHeader: string;
+  campoGuia: string;
+  extras: Record<string, string>;
+}> {
   try {
-    // 1. Obtener sesión inicial (ASPSESSIONID) y estructura del formulario
-    const resInit = await fetch(TRACKING_ENGINE_URL, {
-      method: 'GET',
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+    const resInit = await fetchConTimeout(
+      TRACKING_ENGINE_URL,
+      {
+        method: 'GET',
+        headers: {
+          'User-Agent':
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
       },
-      cache: 'no-store',
-    });
+      3500
+    );
 
     const htmlInit = await resInit.text();
     const rawCookies =
@@ -91,10 +112,28 @@ async function consultarGuiaEnMotor(guia: string): Promise<'Entregado' | 'No ent
       .filter(Boolean)
       .join('; ');
 
-    const formBody = extraerCamposFormulario(htmlInit, guia);
+    const { campoGuia, extras } = extraerCamposBase(htmlInit);
+    return { cookieHeader, campoGuia, extras };
+  } catch {
+    return { cookieHeader: '', campoGuia: 'track', extras: {} };
+  }
+}
 
-    // 2. Enviar consulta POST con cookie de sesión y Referer
-    const resPost = await fetch(TRACKING_ENGINE_URL, {
+async function consultarGuiaRapida(
+  guia: string,
+  sesion: {
+    cookieHeader: string;
+    campoGuia: string;
+    extras: Record<string, string>;
+  }
+): Promise<'Entregado' | 'No entregado'> {
+  try {
+    const formBody = new URLSearchParams(sesion.extras);
+    formBody.set(sesion.campoGuia, guia);
+    if (!formBody.has('track')) formBody.set('track', guia);
+    if (!formBody.has('tracking')) formBody.set('tracking', guia);
+
+    const resPost = await fetchConTimeout(TRACKING_ENGINE_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
@@ -102,38 +141,22 @@ async function consultarGuiaEnMotor(guia: string): Promise<'Entregado' | 'No ent
           'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
         Origin: 'https://everest.cargotrack.net',
         Referer: TRACKING_ENGINE_URL,
-        ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+        ...(sesion.cookieHeader ? { Cookie: sesion.cookieHeader } : {}),
       },
       body: formBody.toString(),
-      cache: 'no-store',
     });
 
     const htmlPost = await resPost.text();
-    if (detectarSiFueEntregado(htmlPost)) {
-      return 'Entregado';
-    }
+    const estado: 'Entregado' | 'No entregado' = detectarSiFueEntregado(htmlPost)
+      ? 'Entregado'
+      : 'No entregado';
 
-    // 3. Respaldo por GET con cookie y Referer
-    const resGet = await fetch(
-      `${TRACKING_ENGINE_URL}?track=${encodeURIComponent(guia)}`,
-      {
-        method: 'GET',
-        headers: {
-          'User-Agent':
-            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-          Referer: TRACKING_ENGINE_URL,
-          ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-        },
-        cache: 'no-store',
-      }
-    );
+    cacheEstados.set(guia, {
+      estado,
+      expira: Date.now() + CACHE_TTL_MS,
+    });
 
-    const htmlGet = await resGet.text();
-    if (detectarSiFueEntregado(htmlGet)) {
-      return 'Entregado';
-    }
-
-    return 'No entregado';
+    return estado;
   } catch {
     return 'No entregado';
   }
@@ -147,6 +170,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ resultados: {} });
     }
 
+    const ahora = Date.now();
     const guiasUnicas = Array.from(
       new Set(
         guias
@@ -155,16 +179,32 @@ export async function POST(req: Request) {
       )
     ).slice(0, 40);
 
-    const pares = await Promise.all(
-      guiasUnicas.map(async (guia) => {
-        const estado = await consultarGuiaEnMotor(guia);
-        return [guia, estado] as const;
-      })
-    );
-
     const resultados: Record<string, 'Entregado' | 'No entregado'> = {};
-    for (const [guia, estado] of pares) {
-      resultados[guia] = estado;
+    const pendientesDeRed: string[] = [];
+
+    // 1. Resolver al instante las que ya están en caché
+    for (const guia of guiasUnicas) {
+      const enCache = cacheEstados.get(guia);
+      if (enCache && enCache.expira > ahora) {
+        resultados[guia] = enCache.estado;
+      } else {
+        pendientesDeRed.push(guia);
+      }
+    }
+
+    // 2. Consultar en paralelo el resto usando 1 sola sesión compartida
+    if (pendientesDeRed.length > 0) {
+      const sesion = await obtenerSesionCompartida();
+      const pares = await Promise.all(
+        pendientesDeRed.map(async (guia) => {
+          const estado = await consultarGuiaRapida(guia, sesion);
+          return [guia, estado] as const;
+        })
+      );
+
+      for (const [guia, estado] of pares) {
+        resultados[guia] = estado;
+      }
     }
 
     return NextResponse.json({ resultados });
