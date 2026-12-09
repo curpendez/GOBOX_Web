@@ -25,6 +25,7 @@ import {
   Scale,
   Pencil,
   Save,
+  Lock,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -61,6 +62,8 @@ const TRACKING_ENGINE_URL = 'https://everest.cargotrack.net/m/track.asp';
 
 export default function MisPedidosPage() {
   const { usuario, cargando } = useAuth();
+  const esAdmin = usuario?.rol === 'admin';
+
   const [pedidos, setPedidos] = useState<PedidoItem[]>([]);
   const [cargandoLista, setCargandoLista] = useState(false);
   const [escaneandoEnVivo, setEscaneandoEnVivo] = useState(false);
@@ -221,7 +224,7 @@ export default function MisPedidosPage() {
     });
   };
 
-  const guardarEdicionManual = async (e: React.FormEvent, id: string) => {
+  const guardarEdicionManual = async (e: React.FormEvent, pkgOriginal: PedidoItem) => {
     e.preventDefault();
     const guiaLimpia = formEdicion.codigo_guia.trim().toUpperCase();
     const descLimpia = formEdicion.descripcion.trim();
@@ -235,43 +238,55 @@ export default function MisPedidosPage() {
       return;
     }
 
-    const librasNumericas =
-      formEdicion.libras.trim() !== '' && !Number.isNaN(Number(formEdicion.libras))
-        ? Number(parseFloat(formEdicion.libras).toFixed(2))
-        : null;
+    // Solo el administrador puede modificar libras y modalidad (Aéreo/Marítimo)
+    let librasFinal: number | null = pkgOriginal.libras;
+    let tipoEnvioFinal: string = pkgOriginal.tipo_envio;
 
-    if (librasNumericas !== null && librasNumericas < 0) {
-      alert('El peso en libras no puede ser negativo.');
-      return;
+    if (esAdmin) {
+      librasFinal =
+        formEdicion.libras.trim() !== '' && !Number.isNaN(Number(formEdicion.libras))
+          ? Number(parseFloat(formEdicion.libras).toFixed(2))
+          : null;
+
+      if (librasFinal !== null && librasFinal < 0) {
+        alert('El peso en libras no puede ser negativo.');
+        return;
+      }
+      tipoEnvioFinal = formEdicion.tipo_envio;
     }
 
     setGuardandoEdicion(true);
+    const payloadActualizar: Record<string, unknown> = {
+      codigo_guia: guiaLimpia,
+      descripcion: descLimpia,
+      pais_origen: formEdicion.pais_origen,
+      transportista: plataformaFinal,
+      estado: formEdicion.estado,
+    };
+
+    if (esAdmin) {
+      payloadActualizar.libras = librasFinal;
+      payloadActualizar.tipo_envio = tipoEnvioFinal;
+    }
+
     const { error } = await supabase
       .from('trackings')
-      .update({
-        codigo_guia: guiaLimpia,
-        descripcion: descLimpia,
-        libras: librasNumericas,
-        pais_origen: formEdicion.pais_origen,
-        tipo_envio: formEdicion.tipo_envio,
-        transportista: plataformaFinal,
-        estado: formEdicion.estado,
-      })
-      .eq('id', id);
+      .update(payloadActualizar)
+      .eq('id', pkgOriginal.id);
 
     if (error) {
       alert(`Error al guardar cambios: ${error.message}`);
     } else {
       setPedidos((prev) =>
         prev.map((item) =>
-          item.id === id
+          item.id === pkgOriginal.id
             ? {
                 ...item,
                 codigo_guia: guiaLimpia,
                 descripcion: descLimpia,
-                libras: librasNumericas,
+                libras: librasFinal,
                 pais_origen: formEdicion.pais_origen,
-                tipo_envio: formEdicion.tipo_envio,
+                tipo_envio: tipoEnvioFinal,
                 transportista: plataformaFinal,
                 estado: formEdicion.estado,
               }
@@ -740,7 +755,7 @@ export default function MisPedidosPage() {
                   <div className="px-5 py-4 bg-slate-50/90 border-t border-slate-200 text-xs space-y-3">
                     {enEdicion ? (
                       <form
-                        onSubmit={(e) => guardarEdicionManual(e, pkg.id)}
+                        onSubmit={(e) => guardarEdicionManual(e, pkg)}
                         className="bg-white p-4 sm:p-5 rounded-2xl border border-[#071d54]/30 space-y-4 shadow-xs"
                       >
                         <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -797,13 +812,20 @@ export default function MisPedidosPage() {
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
-                              Libras (lb)
+                            <label className="flex items-center justify-between text-[11px] font-bold text-[#071d54] mb-1">
+                              <span>Libras (lb)</span>
+                              {!esAdmin && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] text-red-600 font-semibold">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  Solo Admin
+                                </span>
+                              )}
                             </label>
                             <input
                               type="number"
                               step="0.01"
                               min="0"
+                              disabled={!esAdmin}
                               value={formEdicion.libras}
                               onChange={(e) =>
                                 setFormEdicion({
@@ -811,8 +833,12 @@ export default function MisPedidosPage() {
                                   libras: e.target.value,
                                 })
                               }
-                              placeholder="Ej. 1.50"
-                              className="font-mono w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-[#071d54] focus:outline-none focus:border-[#071d54]"
+                              placeholder={esAdmin ? 'Ej. 1.50' : 'Asignado por admin'}
+                              className={`font-mono w-full px-3 py-2 rounded-xl border text-xs font-bold focus:outline-none ${
+                                esAdmin
+                                  ? 'border-slate-300 text-[#071d54] bg-white focus:border-[#071d54]'
+                                  : 'border-slate-200 text-slate-400 bg-slate-100 cursor-not-allowed'
+                              }`}
                             />
                           </div>
 
@@ -840,10 +866,17 @@ export default function MisPedidosPage() {
 
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                           <div>
-                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
-                              Modalidad
+                            <label className="flex items-center justify-between text-[11px] font-bold text-[#071d54] mb-1">
+                              <span>Modalidad</span>
+                              {!esAdmin && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] text-red-600 font-semibold">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  Solo Admin
+                                </span>
+                              )}
                             </label>
                             <select
+                              disabled={!esAdmin}
                               value={formEdicion.tipo_envio}
                               onChange={(e) =>
                                 setFormEdicion({
@@ -851,7 +884,11 @@ export default function MisPedidosPage() {
                                   tipo_envio: e.target.value as 'Aéreo' | 'Marítimo',
                                 })
                               }
-                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-[#071d54] bg-white focus:outline-none focus:border-[#071d54]"
+                              className={`w-full px-3 py-2 rounded-xl border text-xs font-bold focus:outline-none ${
+                                esAdmin
+                                  ? 'border-slate-300 text-[#071d54] bg-white focus:border-[#071d54]'
+                                  : 'border-slate-200 text-slate-400 bg-slate-100 cursor-not-allowed'
+                              }`}
                             >
                               <option value="Aéreo">Aéreo</option>
                               <option value="Marítimo">Marítimo</option>
