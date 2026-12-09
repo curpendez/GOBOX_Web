@@ -23,6 +23,8 @@ import {
   CheckCircle2,
   PackageCheck,
   Scale,
+  Pencil,
+  Save,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -42,6 +44,19 @@ interface PedidoItem {
   created_at: string;
 }
 
+const PLATAFORMAS = [
+  'Amazon',
+  'Shein',
+  'Alibaba',
+  'Temu',
+  'Sephora',
+  'AliExpress',
+  'eBay',
+  'Nike',
+  'Apple',
+  'Otras',
+];
+
 const TRACKING_ENGINE_URL = 'https://everest.cargotrack.net/m/track.asp';
 
 export default function MisPedidosPage() {
@@ -59,8 +74,29 @@ export default function MisPedidosPage() {
   const [filtroEstado, setFiltroEstado] = useState('Todos');
   const [filtroFecha, setFiltroFecha] = useState('');
 
-  // Fila expandida
+  // Fila expandida y modo edición manual
   const [pedidoExpandidoId, setPedidoExpandidoId] = useState<string | null>(null);
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const [formEdicion, setFormEdicion] = useState<{
+    codigo_guia: string;
+    descripcion: string;
+    libras: string;
+    pais_origen: 'Estados Unidos' | 'China';
+    tipo_envio: 'Aéreo' | 'Marítimo';
+    plataforma: string;
+    otraPlataforma: string;
+    estado: EstadoPedido;
+  }>({
+    codigo_guia: '',
+    descripcion: '',
+    libras: '',
+    pais_origen: 'Estados Unidos',
+    tipo_envio: 'Aéreo',
+    plataforma: 'Amazon',
+    otraPlataforma: '',
+    estado: 'No entregado',
+  });
 
   // Modal de rastreo automático
   const [guiaRastreando, setGuiaRastreando] = useState<string | null>(null);
@@ -166,6 +202,87 @@ export default function MisPedidosPage() {
     }
   }, [guiaRastreando]);
 
+  const iniciarEdicion = (e: React.MouseEvent, pkg: PedidoItem) => {
+    e.stopPropagation();
+    const esPlataformaPredefinida = PLATAFORMAS.includes(pkg.transportista);
+    setPedidoExpandidoId(pkg.id);
+    setEditandoId(pkg.id);
+    setFormEdicion({
+      codigo_guia: pkg.codigo_guia,
+      descripcion: pkg.descripcion,
+      libras: pkg.libras !== null ? String(pkg.libras) : '',
+      pais_origen:
+        pkg.pais_origen === 'China' ? 'China' : 'Estados Unidos',
+      tipo_envio:
+        pkg.tipo_envio === 'Marítimo' ? 'Marítimo' : 'Aéreo',
+      plataforma: esPlataformaPredefinida ? pkg.transportista : 'Otras',
+      otraPlataforma: esPlataformaPredefinida ? '' : pkg.transportista,
+      estado: pkg.estado,
+    });
+  };
+
+  const guardarEdicionManual = async (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    const guiaLimpia = formEdicion.codigo_guia.trim().toUpperCase();
+    const descLimpia = formEdicion.descripcion.trim();
+    const plataformaFinal =
+      formEdicion.plataforma === 'Otras'
+        ? formEdicion.otraPlataforma.trim()
+        : formEdicion.plataforma;
+
+    if (!guiaLimpia || !descLimpia || !plataformaFinal) {
+      alert('Completa el tracking, la descripción y la plataforma.');
+      return;
+    }
+
+    const librasNumericas =
+      formEdicion.libras.trim() !== '' && !Number.isNaN(Number(formEdicion.libras))
+        ? Number(parseFloat(formEdicion.libras).toFixed(2))
+        : null;
+
+    if (librasNumericas !== null && librasNumericas < 0) {
+      alert('El peso en libras no puede ser negativo.');
+      return;
+    }
+
+    setGuardandoEdicion(true);
+    const { error } = await supabase
+      .from('trackings')
+      .update({
+        codigo_guia: guiaLimpia,
+        descripcion: descLimpia,
+        libras: librasNumericas,
+        pais_origen: formEdicion.pais_origen,
+        tipo_envio: formEdicion.tipo_envio,
+        transportista: plataformaFinal,
+        estado: formEdicion.estado,
+      })
+      .eq('id', id);
+
+    if (error) {
+      alert(`Error al guardar cambios: ${error.message}`);
+    } else {
+      setPedidos((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                codigo_guia: guiaLimpia,
+                descripcion: descLimpia,
+                libras: librasNumericas,
+                pais_origen: formEdicion.pais_origen,
+                tipo_envio: formEdicion.tipo_envio,
+                transportista: plataformaFinal,
+                estado: formEdicion.estado,
+              }
+            : item
+        )
+      );
+      setEditandoId(null);
+    }
+    setGuardandoEdicion(false);
+  };
+
   const marcarComoRecibido = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     setActualizandoRecibidoId(id);
@@ -191,6 +308,7 @@ export default function MisPedidosPage() {
     const { error } = await supabase.from('trackings').delete().eq('id', id);
     if (!error) {
       if (pedidoExpandidoId === id) setPedidoExpandidoId(null);
+      if (editandoId === id) setEditandoId(null);
       await cargarPedidos(false);
     }
   };
@@ -504,12 +622,16 @@ export default function MisPedidosPage() {
 
           {pedidosFiltrados.map((pkg) => {
             const abierto = pedidoExpandidoId === pkg.id;
+            const enEdicion = editandoId === pkg.id;
             const origenTexto = pkg.pais_origen || 'Estados Unidos';
 
             return (
               <div key={pkg.id} className="transition-colors">
                 <div
-                  onClick={() => setPedidoExpandidoId(abierto ? null : pkg.id)}
+                  onClick={() => {
+                    if (enEdicion) return;
+                    setPedidoExpandidoId(abierto ? null : pkg.id);
+                  }}
                   className={`px-5 py-4 cursor-pointer flex flex-col lg:grid lg:grid-cols-12 lg:items-center gap-3 transition-colors ${
                     abierto ? 'bg-blue-50/50' : 'hover:bg-slate-50'
                   }`}
@@ -595,6 +717,15 @@ export default function MisPedidosPage() {
 
                     <button
                       type="button"
+                      onClick={(e) => iniciarEdicion(e, pkg)}
+                      title="Editar pedido o estado manualmente"
+                      className="p-2 text-slate-500 hover:text-[#071d54] rounded-lg transition-colors cursor-pointer"
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={(e) => eliminarPedido(e, pkg.id)}
                       title="Eliminar pedido"
                       className="p-2 text-slate-400 hover:text-red-600 rounded-lg transition-colors cursor-pointer"
@@ -604,109 +735,326 @@ export default function MisPedidosPage() {
                   </div>
                 </div>
 
-                {/* Panel Desplegable con Información Adicional */}
+                {/* Panel Desplegable: Vista de Detalle o Formulario de Edición Manual */}
                 {abierto && (
                   <div className="px-5 py-4 bg-slate-50/90 border-t border-slate-200 text-xs space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#071d54]">
-                        Detalle completo del pedido
-                      </p>
-                      <span className="text-[11px] text-slate-500">
-                        {pkg.estado === 'Recibido'
-                          ? 'Confirmado como recibido.'
-                          : pkg.estado === 'Entregado'
-                          ? 'Detectado como entregado por el rastreador. Márcalo como "Recibido" cuando lo tengas en mano.'
-                          : 'Se escanea automáticamente para detectar cuando pase a Entregado.'}
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                      <div className="bg-white p-3 rounded-xl border border-slate-200">
-                        <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
-                          <ShoppingBag className="w-3 h-3 text-red-600" />
-                          Plataforma / Tienda
-                        </p>
-                        <p className="font-bold text-[#071d54] mt-1">
-                          {pkg.transportista}
-                        </p>
-                      </div>
-
-                      <div className="bg-white p-3 rounded-xl border border-slate-200">
-                        <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
-                          <Globe className="w-3 h-3 text-red-600" />
-                          Origen y Modalidad
-                        </p>
-                        <p className="font-bold text-[#071d54] mt-1">
-                          {origenTexto} • {pkg.tipo_envio}
-                        </p>
-                      </div>
-
-                      <div className="bg-white p-3 rounded-xl border border-slate-200">
-                        <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
-                          <Scale className="w-3 h-3 text-red-600" />
-                          Peso Registrado
-                        </p>
-                        <p className="font-mono font-bold text-[#071d54] mt-1">
-                          {pkg.libras !== null ? `${pkg.libras} libras` : 'Pendiente de pesaje'}
-                        </p>
-                      </div>
-
-                      <div className="bg-white p-3 rounded-xl border border-slate-200">
-                        <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-red-600" />
-                          Fecha y Hora
-                        </p>
-                        <p className="font-mono font-bold text-[#071d54] mt-1">
-                          {new Date(pkg.created_at).toLocaleString('es-NI', {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          })}
-                        </p>
-                      </div>
-
-                      <div className="bg-white p-3 rounded-xl border border-slate-200">
-                        <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
-                          <User className="w-3 h-3 text-red-600" />
-                          Registrado por
-                        </p>
-                        <p className="font-bold text-[#071d54] mt-1">
-                          {pkg.registrado_por}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
-                          Descripción declarada
-                        </span>
-                        <span className="text-slate-800 font-medium">
-                          {pkg.descripcion}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {pkg.estado !== 'Recibido' && (
+                    {enEdicion ? (
+                      <form
+                        onSubmit={(e) => guardarEdicionManual(e, pkg.id)}
+                        className="bg-white p-4 sm:p-5 rounded-2xl border border-[#071d54]/30 space-y-4 shadow-xs"
+                      >
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                          <p className="text-xs font-extrabold uppercase tracking-wider text-[#071d54] flex items-center gap-1.5">
+                            <Pencil className="w-3.5 h-3.5 text-red-600" />
+                            <span>Editar datos y estado del pedido</span>
+                          </p>
                           <button
                             type="button"
-                            onClick={(e) => marcarComoRecibido(e, pkg.id)}
-                            className="inline-flex items-center gap-1.5 border border-[#071d54] bg-white hover:bg-[#071d54] text-[#071d54] hover:text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                            onClick={() => setEditandoId(null)}
+                            className="text-slate-400 hover:text-red-600 p-1 cursor-pointer"
                           >
-                            <PackageCheck className="w-3.5 h-3.5" />
-                            <span>Confirmar Recibido</span>
+                            <X className="w-4 h-4" />
                           </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
+                              Número de Tracking
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={formEdicion.codigo_guia}
+                              onChange={(e) =>
+                                setFormEdicion({
+                                  ...formEdicion,
+                                  codigo_guia: e.target.value,
+                                })
+                              }
+                              className="font-mono w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase focus:outline-none focus:border-[#071d54]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
+                              Estado del Pedido
+                            </label>
+                            <select
+                              value={formEdicion.estado}
+                              onChange={(e) =>
+                                setFormEdicion({
+                                  ...formEdicion,
+                                  estado: e.target.value as EstadoPedido,
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-[#071d54] bg-white focus:outline-none focus:border-[#071d54]"
+                            >
+                              <option value="No entregado">No entregado</option>
+                              <option value="Entregado">Entregado</option>
+                              <option value="Recibido">Recibido</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
+                              Libras (lb)
+                            </label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={formEdicion.libras}
+                              onChange={(e) =>
+                                setFormEdicion({
+                                  ...formEdicion,
+                                  libras: e.target.value,
+                                })
+                              }
+                              placeholder="Ej. 1.50"
+                              className="font-mono w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-[#071d54] focus:outline-none focus:border-[#071d54]"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
+                              País de Origen
+                            </label>
+                            <select
+                              value={formEdicion.pais_origen}
+                              onChange={(e) =>
+                                setFormEdicion({
+                                  ...formEdicion,
+                                  pais_origen: e.target.value as
+                                    | 'Estados Unidos'
+                                    | 'China',
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-[#071d54] bg-white focus:outline-none focus:border-[#071d54]"
+                            >
+                              <option value="Estados Unidos">Estados Unidos</option>
+                              <option value="China">China</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
+                              Modalidad
+                            </label>
+                            <select
+                              value={formEdicion.tipo_envio}
+                              onChange={(e) =>
+                                setFormEdicion({
+                                  ...formEdicion,
+                                  tipo_envio: e.target.value as 'Aéreo' | 'Marítimo',
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-[#071d54] bg-white focus:outline-none focus:border-[#071d54]"
+                            >
+                              <option value="Aéreo">Aéreo</option>
+                              <option value="Marítimo">Marítimo</option>
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
+                              Plataforma / Tienda
+                            </label>
+                            <select
+                              value={formEdicion.plataforma}
+                              onChange={(e) =>
+                                setFormEdicion({
+                                  ...formEdicion,
+                                  plataforma: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-[#071d54] bg-white focus:outline-none focus:border-[#071d54]"
+                            >
+                              {PLATAFORMAS.map((plat) => (
+                                <option key={plat} value={plat}>
+                                  {plat}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
+                              Descripción
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={formEdicion.descripcion}
+                              onChange={(e) =>
+                                setFormEdicion({
+                                  ...formEdicion,
+                                  descripcion: e.target.value,
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#071d54]"
+                            />
+                          </div>
+                        </div>
+
+                        {formEdicion.plataforma === 'Otras' && (
+                          <div>
+                            <label className="block text-[11px] font-bold text-[#071d54] mb-1">
+                              Nombre de la tienda
+                            </label>
+                            <input
+                              type="text"
+                              required
+                              value={formEdicion.otraPlataforma}
+                              onChange={(e) =>
+                                setFormEdicion({
+                                  ...formEdicion,
+                                  otraPlataforma: e.target.value,
+                                })
+                              }
+                              placeholder="Escribe el nombre de la tienda..."
+                              className="w-full px-3 py-2 rounded-xl border border-red-300 bg-red-50/30 text-xs font-semibold focus:outline-none focus:border-red-600"
+                            />
+                          </div>
                         )}
 
-                        <button
-                          type="button"
-                          onClick={(e) => abrirRastreoAutomatico(e, pkg.codigo_guia)}
-                          className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-[#071d54] text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors cursor-pointer"
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                          <span>Consultar estado en vivo</span>
-                        </button>
-                      </div>
-                    </div>
+                        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditandoId(null)}
+                            className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                          >
+                            Cancelar
+                          </button>
+                          <button
+                            type="submit"
+                            disabled={guardandoEdicion}
+                            className="inline-flex items-center gap-1.5 bg-[#071d54] hover:bg-red-600 disabled:opacity-60 text-white text-xs font-bold px-5 py-2 rounded-xl transition-colors cursor-pointer"
+                          >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>
+                              {guardandoEdicion ? 'Guardando...' : 'Guardar cambios'}
+                            </span>
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#071d54]">
+                            Detalle completo del pedido
+                          </p>
+                          <span className="text-[11px] text-slate-500">
+                            {pkg.estado === 'Recibido'
+                              ? 'Confirmado como recibido.'
+                              : pkg.estado === 'Entregado'
+                              ? 'Detectado o marcado como entregado. Márcalo como "Recibido" cuando lo tengas en mano.'
+                              : 'Se escanea automáticamente, o puedes editarlo manualmente si lo necesitas.'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                          <div className="bg-white p-3 rounded-xl border border-slate-200">
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+                              <ShoppingBag className="w-3 h-3 text-red-600" />
+                              Plataforma / Tienda
+                            </p>
+                            <p className="font-bold text-[#071d54] mt-1">
+                              {pkg.transportista}
+                            </p>
+                          </div>
+
+                          <div className="bg-white p-3 rounded-xl border border-slate-200">
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+                              <Globe className="w-3 h-3 text-red-600" />
+                              Origen y Modalidad
+                            </p>
+                            <p className="font-bold text-[#071d54] mt-1">
+                              {origenTexto} • {pkg.tipo_envio}
+                            </p>
+                          </div>
+
+                          <div className="bg-white p-3 rounded-xl border border-slate-200">
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+                              <Scale className="w-3 h-3 text-red-600" />
+                              Peso Registrado
+                            </p>
+                            <p className="font-mono font-bold text-[#071d54] mt-1">
+                              {pkg.libras !== null
+                                ? `${pkg.libras} libras`
+                                : 'Pendiente de pesaje'}
+                            </p>
+                          </div>
+
+                          <div className="bg-white p-3 rounded-xl border border-slate-200">
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-red-600" />
+                              Fecha y Hora
+                            </p>
+                            <p className="font-mono font-bold text-[#071d54] mt-1">
+                              {new Date(pkg.created_at).toLocaleString('es-NI', {
+                                dateStyle: 'medium',
+                                timeStyle: 'short',
+                              })}
+                            </p>
+                          </div>
+
+                          <div className="bg-white p-3 rounded-xl border border-slate-200">
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+                              <User className="w-3 h-3 text-red-600" />
+                              Registrado por
+                            </p>
+                            <p className="font-bold text-[#071d54] mt-1">
+                              {pkg.registrado_por}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="bg-white p-3 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                              Descripción declarada
+                            </span>
+                            <span className="text-slate-800 font-medium">
+                              {pkg.descripcion}
+                            </span>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={(e) => iniciarEdicion(e, pkg)}
+                              className="inline-flex items-center gap-1.5 border border-slate-300 bg-white hover:border-[#071d54] text-[#071d54] text-xs font-bold px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5 text-red-600" />
+                              <span>Editar pedido / estado</span>
+                            </button>
+
+                            {pkg.estado !== 'Recibido' && (
+                              <button
+                                type="button"
+                                onClick={(e) => marcarComoRecibido(e, pkg.id)}
+                                className="inline-flex items-center gap-1.5 border border-[#071d54] bg-white hover:bg-[#071d54] text-[#071d54] hover:text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                              >
+                                <PackageCheck className="w-3.5 h-3.5" />
+                                <span>Confirmar Recibido</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={(e) => abrirRastreoAutomatico(e, pkg.codigo_guia)}
+                              className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-[#071d54] text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors cursor-pointer"
+                            >
+                              <Search className="w-3.5 h-3.5" />
+                              <span>Consultar estado en vivo</span>
+                            </button>
+                          </div>
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
