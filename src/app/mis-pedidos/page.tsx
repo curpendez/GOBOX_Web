@@ -26,9 +26,12 @@ import {
   Pencil,
   Save,
   Lock,
+  DollarSign,
+  Tag,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+import { calcularMontoTotal } from '@/config/tarifas';
 
 export type EstadoPedido = 'No entregado' | 'Entregado' | 'Recibido';
 
@@ -42,6 +45,8 @@ interface PedidoItem {
   tipo_envio: string;
   registrado_por: string;
   estado: EstadoPedido;
+  descuento_activo: boolean;
+  tarifa_personalizada: number | null;
   created_at: string;
 }
 
@@ -90,6 +95,8 @@ export default function MisPedidosPage() {
     plataforma: string;
     otraPlataforma: string;
     estado: EstadoPedido;
+    descuento_activo: boolean;
+    tarifa_personalizada: string;
   }>({
     codigo_guia: '',
     descripcion: '',
@@ -99,6 +106,8 @@ export default function MisPedidosPage() {
     plataforma: 'Amazon',
     otraPlataforma: '',
     estado: 'No entregado',
+    descuento_activo: false,
+    tarifa_personalizada: '',
   });
 
   // Modal de rastreo automático
@@ -166,7 +175,7 @@ export default function MisPedidosPage() {
       const { data, error } = await supabase
         .from('trackings')
         .select(
-          'id, codigo_guia, descripcion, libras, transportista, pais_origen, tipo_envio, registrado_por, estado, created_at'
+          'id, codigo_guia, descripcion, libras, transportista, pais_origen, tipo_envio, registrado_por, estado, descuento_activo, tarifa_personalizada, created_at'
         )
         .eq('user_id', usuario.id)
         .order('created_at', { ascending: false });
@@ -174,7 +183,16 @@ export default function MisPedidosPage() {
       if (!error && data) {
         const normalizados: PedidoItem[] = data.map((row) => ({
           ...row,
-          libras: row.libras !== null && row.libras !== undefined ? Number(row.libras) : null,
+          libras:
+            row.libras !== null && row.libras !== undefined
+              ? Number(row.libras)
+              : null,
+          descuento_activo: Boolean(row.descuento_activo),
+          tarifa_personalizada:
+            row.tarifa_personalizada !== null &&
+            row.tarifa_personalizada !== undefined
+              ? Number(row.tarifa_personalizada)
+              : null,
           estado:
             row.estado === 'Entregado' || row.estado === 'Recibido'
               ? row.estado
@@ -214,17 +232,21 @@ export default function MisPedidosPage() {
       codigo_guia: pkg.codigo_guia,
       descripcion: pkg.descripcion,
       libras: pkg.libras !== null ? String(pkg.libras) : '',
-      pais_origen:
-        pkg.pais_origen === 'China' ? 'China' : 'Estados Unidos',
-      tipo_envio:
-        pkg.tipo_envio === 'Marítimo' ? 'Marítimo' : 'Aéreo',
+      pais_origen: pkg.pais_origen === 'China' ? 'China' : 'Estados Unidos',
+      tipo_envio: pkg.tipo_envio === 'Marítimo' ? 'Marítimo' : 'Aéreo',
       plataforma: esPlataformaPredefinida ? pkg.transportista : 'Otras',
       otraPlataforma: esPlataformaPredefinida ? '' : pkg.transportista,
       estado: pkg.estado,
+      descuento_activo: pkg.descuento_activo,
+      tarifa_personalizada:
+        pkg.tarifa_personalizada !== null ? String(pkg.tarifa_personalizada) : '',
     });
   };
 
-  const guardarEdicionManual = async (e: React.FormEvent, pkgOriginal: PedidoItem) => {
+  const guardarEdicionManual = async (
+    e: React.FormEvent,
+    pkgOriginal: PedidoItem
+  ) => {
     e.preventDefault();
     const guiaLimpia = formEdicion.codigo_guia.trim().toUpperCase();
     const descLimpia = formEdicion.descripcion.trim();
@@ -238,13 +260,15 @@ export default function MisPedidosPage() {
       return;
     }
 
-    // Solo el administrador puede modificar libras y modalidad (Aéreo/Marítimo)
     let librasFinal: number | null = pkgOriginal.libras;
     let tipoEnvioFinal: string = pkgOriginal.tipo_envio;
+    let descuentoActivoFinal = pkgOriginal.descuento_activo;
+    let tarifaPersFinal: number | null = pkgOriginal.tarifa_personalizada;
 
     if (esAdmin) {
       librasFinal =
-        formEdicion.libras.trim() !== '' && !Number.isNaN(Number(formEdicion.libras))
+        formEdicion.libras.trim() !== '' &&
+        !Number.isNaN(Number(formEdicion.libras))
           ? Number(parseFloat(formEdicion.libras).toFixed(2))
           : null;
 
@@ -253,6 +277,23 @@ export default function MisPedidosPage() {
         return;
       }
       tipoEnvioFinal = formEdicion.tipo_envio;
+      descuentoActivoFinal = formEdicion.descuento_activo;
+
+      if (descuentoActivoFinal) {
+        if (
+          formEdicion.tarifa_personalizada.trim() === '' ||
+          Number.isNaN(Number(formEdicion.tarifa_personalizada)) ||
+          Number(formEdicion.tarifa_personalizada) < 0
+        ) {
+          alert('Ingresa la tarifa por libra válida para aplicar el descuento.');
+          return;
+        }
+        tarifaPersFinal = Number(
+          parseFloat(formEdicion.tarifa_personalizada).toFixed(2)
+        );
+      } else {
+        tarifaPersFinal = null;
+      }
     }
 
     setGuardandoEdicion(true);
@@ -267,6 +308,8 @@ export default function MisPedidosPage() {
     if (esAdmin) {
       payloadActualizar.libras = librasFinal;
       payloadActualizar.tipo_envio = tipoEnvioFinal;
+      payloadActualizar.descuento_activo = descuentoActivoFinal;
+      payloadActualizar.tarifa_personalizada = tarifaPersFinal;
     }
 
     const { error } = await supabase
@@ -289,6 +332,8 @@ export default function MisPedidosPage() {
                 tipo_envio: tipoEnvioFinal,
                 transportista: plataformaFinal,
                 estado: formEdicion.estado,
+                descuento_activo: descuentoActivoFinal,
+                tarifa_personalizada: tarifaPersFinal,
               }
             : item
         )
@@ -422,9 +467,15 @@ export default function MisPedidosPage() {
     );
   });
 
-  const totalLibrasFiltradas = pedidosFiltrados.reduce(
-    (acc, p) => acc + (p.libras ?? 0),
-    0
+  const resumenTotales = pedidosFiltrados.reduce(
+    (acc, p) => {
+      const calc = calcularMontoTotal(p);
+      return {
+        libras: acc.libras + (p.libras ?? 0),
+        monto: acc.monto + (calc.total ?? 0),
+      };
+    },
+    { libras: 0, monto: 0 }
   );
 
   const renderInsigniaEstado = (estado: EstadoPedido) => {
@@ -452,13 +503,13 @@ export default function MisPedidosPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">
       {/* Cabecera */}
       <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-red-600">
-              Registro de Paquetes
+              Registro de Paquetes y Tarifas
             </p>
             {escaneandoEnVivo && (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-blue-50 text-[#071d54] px-2.5 py-0.5 rounded-full">
@@ -471,16 +522,26 @@ export default function MisPedidosPage() {
             <Package className="w-7 h-7 text-[#071d54]" />
             Mis Pedidos ({pedidosFiltrados.length})
           </h1>
-          <p className="text-xs text-slate-600 mt-1">
-            Casillero{' '}
-            <span className="font-mono font-bold text-[#071d54]">
-              {usuario.codigo_cliente}
-            </span>{' '}
-            • Peso acumulado listado:{' '}
-            <span className="font-mono font-bold text-[#071d54]">
-              {totalLibrasFiltradas.toFixed(2)} lb
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mt-1.5">
+            <span>
+              Casillero:{' '}
+              <span className="font-mono font-bold text-[#071d54]">
+                {usuario.codigo_cliente}
+              </span>
             </span>
-          </p>
+            <span>
+              Peso acumulado:{' '}
+              <span className="font-mono font-bold text-[#071d54]">
+                {resumenTotales.libras.toFixed(2)} lb
+              </span>
+            </span>
+            <span>
+              Total estimado:{' '}
+              <span className="font-mono font-extrabold text-red-600">
+                ${resumenTotales.monto.toFixed(2)} USD
+              </span>
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -628,9 +689,9 @@ export default function MisPedidosPage() {
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-200">
           <div className="hidden lg:grid lg:grid-cols-12 gap-3 px-5 py-3 bg-[#071d54] text-white text-[10px] font-bold uppercase tracking-[0.15em]">
             <div className="col-span-3">Tracking / Contenido</div>
-            <div className="col-span-2">Plataforma</div>
-            <div className="col-span-2">Origen / Vía</div>
-            <div className="col-span-1">Libras</div>
+            <div className="col-span-2">Plataforma / Origen</div>
+            <div className="col-span-2">Peso / Tarifa</div>
+            <div className="col-span-1">Total</div>
             <div className="col-span-2">Estado</div>
             <div className="col-span-2 text-right">Acciones</div>
           </div>
@@ -639,6 +700,7 @@ export default function MisPedidosPage() {
             const abierto = pedidoExpandidoId === pkg.id;
             const enEdicion = editandoId === pkg.id;
             const origenTexto = pkg.pais_origen || 'Estados Unidos';
+            const calculo = calcularMontoTotal(pkg);
 
             return (
               <div key={pkg.id} className="transition-colors">
@@ -668,37 +730,49 @@ export default function MisPedidosPage() {
                     </p>
                   </div>
 
-                  {/* Plataforma y Fecha */}
+                  {/* Plataforma, Origen y Vía */}
                   <div className="lg:col-span-2">
                     <p className="text-xs font-bold text-slate-900">
                       {pkg.transportista}
                     </p>
-                    <p className="font-mono text-[11px] text-slate-500">
-                      {new Date(pkg.created_at).toLocaleDateString('es-NI')}
+                    <p className="text-[11px] font-semibold text-[#071d54] flex items-center gap-1 mt-0.5">
+                      <Globe className="w-3 h-3 text-red-600 shrink-0" />
+                      <span>
+                        {origenTexto === 'Estados Unidos' ? 'USA' : 'China'} •{' '}
+                        {pkg.tipo_envio}
+                      </span>
                     </p>
                   </div>
 
-                  {/* Origen y Vía */}
-                  <div className="lg:col-span-2 flex flex-wrap lg:flex-col gap-1">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#071d54]">
-                      <Globe className="w-3 h-3 text-red-600 shrink-0" />
-                      {origenTexto}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600">
-                      {pkg.tipo_envio === 'Marítimo' ? (
-                        <Ship className="w-3 h-3 text-[#071d54] shrink-0" />
-                      ) : (
-                        <Plane className="w-3 h-3 text-[#071d54] shrink-0" />
+                  {/* Peso y Tarifa por libra */}
+                  <div className="lg:col-span-2">
+                    <p className="font-mono text-xs font-bold text-[#071d54]">
+                      {pkg.libras !== null ? `${pkg.libras} lb` : 'Sin peso'}
+                    </p>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <span className="font-mono text-[11px] text-slate-500">
+                        ${calculo.tarifaLb.toFixed(2)}/lb
+                      </span>
+                      {calculo.tieneDescuento && (
+                        <span className="inline-flex items-center gap-0.5 text-[9px] font-bold bg-red-50 text-red-700 border border-red-200 px-1.5 py-0.2 rounded">
+                          <Tag className="w-2.5 h-2.5" />
+                          Desc.
+                        </span>
                       )}
-                      {pkg.tipo_envio}
-                    </span>
+                    </div>
                   </div>
 
-                  {/* Libras */}
+                  {/* Monto Total */}
                   <div className="lg:col-span-1">
-                    <span className="font-mono text-xs font-bold text-[#071d54]">
-                      {pkg.libras !== null ? `${pkg.libras} lb` : '—'}
-                    </span>
+                    {calculo.total !== null ? (
+                      <span className="font-mono text-xs font-extrabold text-[#071d54]">
+                        ${calculo.total.toFixed(2)}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 font-semibold">
+                        Pendiente
+                      </span>
+                    )}
                   </div>
 
                   {/* Condición: Estado */}
@@ -733,7 +807,7 @@ export default function MisPedidosPage() {
                     <button
                       type="button"
                       onClick={(e) => iniciarEdicion(e, pkg)}
-                      title="Editar pedido o estado manualmente"
+                      title="Editar pedido"
                       className="p-2 text-slate-500 hover:text-[#071d54] rounded-lg transition-colors cursor-pointer"
                     >
                       <Pencil className="w-4 h-4" />
@@ -750,7 +824,7 @@ export default function MisPedidosPage() {
                   </div>
                 </div>
 
-                {/* Panel Desplegable: Vista de Detalle o Formulario de Edición Manual */}
+                {/* Panel Desplegable */}
                 {abierto && (
                   <div className="px-5 py-4 bg-slate-50/90 border-t border-slate-200 text-xs space-y-3">
                     {enEdicion ? (
@@ -761,7 +835,7 @@ export default function MisPedidosPage() {
                         <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                           <p className="text-xs font-extrabold uppercase tracking-wider text-[#071d54] flex items-center gap-1.5">
                             <Pencil className="w-3.5 h-3.5 text-red-600" />
-                            <span>Editar datos y estado del pedido</span>
+                            <span>Editar datos y tarifa del pedido</span>
                           </p>
                           <button
                             type="button"
@@ -957,6 +1031,51 @@ export default function MisPedidosPage() {
                           </div>
                         )}
 
+                        {/* Casilla de Descuento Excepcional (Solo Admin) */}
+                        {esAdmin && (
+                          <div className="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200 flex flex-wrap items-center justify-between gap-4">
+                            <label className="inline-flex items-center gap-2.5 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={formEdicion.descuento_activo}
+                                onChange={(e) =>
+                                  setFormEdicion({
+                                    ...formEdicion,
+                                    descuento_activo: e.target.checked,
+                                  })
+                                }
+                                className="w-4 h-4 accent-red-600 rounded cursor-pointer"
+                              />
+                              <span className="text-xs font-extrabold text-[#071d54]">
+                                Aplicar tarifa excepcional con descuento
+                              </span>
+                            </label>
+
+                            {formEdicion.descuento_activo && (
+                              <div className="flex items-center gap-2">
+                                <span className="text-[11px] font-bold text-[#071d54]">
+                                  Nueva tarifa ($/lb):
+                                </span>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0"
+                                  required
+                                  value={formEdicion.tarifa_personalizada}
+                                  onChange={(e) =>
+                                    setFormEdicion({
+                                      ...formEdicion,
+                                      tarifa_personalizada: e.target.value,
+                                    })
+                                  }
+                                  placeholder="Ej. 5.50"
+                                  className="font-mono w-24 px-2.5 py-1.5 rounded-lg border border-red-300 bg-white text-xs font-bold text-red-700 focus:outline-none focus:border-red-600"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                           <button
                             type="button"
@@ -981,22 +1100,22 @@ export default function MisPedidosPage() {
                       <>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#071d54]">
-                            Detalle completo del pedido
+                            Detalle completo y cálculo de tarifa
                           </p>
                           <span className="text-[11px] text-slate-500">
-                            {pkg.estado === 'Recibido'
-                              ? 'Confirmado como recibido.'
-                              : pkg.estado === 'Entregado'
-                              ? 'Detectado o marcado como entregado. Márcalo como "Recibido" cuando lo tengas en mano.'
-                              : 'Se escanea automáticamente, o puedes editarlo manualmente si lo necesitas.'}
+                            Tarifa aplicada:{' '}
+                            <span className="font-mono font-bold text-[#071d54]">
+                              ${calculo.tarifaLb.toFixed(2)} USD/lb
+                            </span>{' '}
+                            ({calculo.tieneDescuento ? 'Tarifa excepcional con descuento' : `${origenTexto} • ${pkg.tipo_envio}`})
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
                           <div className="bg-white p-3 rounded-xl border border-slate-200">
                             <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
                               <ShoppingBag className="w-3 h-3 text-red-600" />
-                              Plataforma / Tienda
+                              Plataforma
                             </p>
                             <p className="font-bold text-[#071d54] mt-1">
                               {pkg.transportista}
@@ -1006,7 +1125,7 @@ export default function MisPedidosPage() {
                           <div className="bg-white p-3 rounded-xl border border-slate-200">
                             <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
                               <Globe className="w-3 h-3 text-red-600" />
-                              Origen y Modalidad
+                              Procedencia / Vía
                             </p>
                             <p className="font-bold text-[#071d54] mt-1">
                               {origenTexto} • {pkg.tipo_envio}
@@ -1020,8 +1139,20 @@ export default function MisPedidosPage() {
                             </p>
                             <p className="font-mono font-bold text-[#071d54] mt-1">
                               {pkg.libras !== null
-                                ? `${pkg.libras} libras`
-                                : 'Pendiente de pesaje'}
+                                ? `${pkg.libras} lb`
+                                : 'Sin asignar'}
+                            </p>
+                          </div>
+
+                          <div className="bg-white p-3 rounded-xl border border-slate-200">
+                            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+                              <DollarSign className="w-3 h-3 text-red-600" />
+                              Tarifa y Total
+                            </p>
+                            <p className="font-mono font-extrabold text-[#071d54] mt-1">
+                              {calculo.total !== null
+                                ? `$${calculo.total.toFixed(2)} USD`
+                                : `$${calculo.tarifaLb.toFixed(2)}/lb (Pendiente peso)`}
                             </p>
                           </div>
 
