@@ -7,10 +7,10 @@ function detectarSiFueEntregado(htmlTexto: string): boolean {
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
     .replace(/\s+/g, ' ')
     .toLowerCase();
 
-  // Evitar falsos positivos si dice explícitamente "no entregado" o "not delivered"
   if (
     limpio.includes('no entregado') ||
     limpio.includes('not delivered') ||
@@ -24,25 +24,85 @@ function detectarSiFueEntregado(htmlTexto: string): boolean {
     /\bdelivered\b/i,
     /\bentrega realizada\b/i,
     /\bentregada\b/i,
-    /\bpod\b/i,
     /\breceived by\b/i,
   ];
 
   return patronesEntrega.some((regex) => regex.test(limpio));
 }
 
+function extraerCamposFormulario(html: string, guia: string): URLSearchParams {
+  const params = new URLSearchParams();
+  const inputRegex = /<input\b[^>]*>/gi;
+  let match: RegExpExecArray | null;
+  let campoTextoAsignado = false;
+
+  while ((match = inputRegex.exec(html)) !== null) {
+    const tag = match[0];
+    const nameMatch = tag.match(/\bname\s*=\s*["']?([^"'\s>]+)["']?/i);
+    if (!nameMatch) continue;
+
+    const name = nameMatch[1];
+    const typeMatch = tag.match(/\btype\s*=\s*["']?([^"'\s>]+)["']?/i);
+    const type = (typeMatch ? typeMatch[1] : 'text').toLowerCase();
+    const valMatch = tag.match(/\bvalue\s*=\s*["']([^"']*)["']/i);
+    const value = valMatch ? valMatch[1] : '';
+
+    if (type === 'text' || type === 'search') {
+      params.set(name, guia);
+      campoTextoAsignado = true;
+    } else if (type === 'hidden' || type === 'submit') {
+      params.set(name, value);
+    }
+  }
+
+  // Asegurar nombres estándar de CargoTrack si no se detectaron dinámicamente
+  if (!campoTextoAsignado) {
+    params.set('track', guia);
+  }
+  if (!params.has('track')) params.set('track', guia);
+  if (!params.has('tracking')) params.set('tracking', guia);
+
+  return params;
+}
+
 async function consultarGuiaEnMotor(guia: string): Promise<'Entregado' | 'No entregado'> {
   try {
-    const formBody = new URLSearchParams();
-    formBody.append('track', guia);
-    formBody.append('tracking', guia);
-    formBody.append('guia', guia);
+    // 1. Obtener sesión inicial (ASPSESSIONID) y estructura del formulario
+    const resInit = await fetch(TRACKING_ENGINE_URL, {
+      method: 'GET',
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+      cache: 'no-store',
+    });
 
+    const htmlInit = await resInit.text();
+    const rawCookies =
+      typeof resInit.headers.getSetCookie === 'function'
+        ? resInit.headers.getSetCookie()
+        : resInit.headers.get('set-cookie')
+        ? [resInit.headers.get('set-cookie') as string]
+        : [];
+
+    const cookieHeader = rawCookies
+      .map((c) => c.split(';')[0].trim())
+      .filter(Boolean)
+      .join('; ');
+
+    const formBody = extraerCamposFormulario(htmlInit, guia);
+
+    // 2. Enviar consulta POST con cookie de sesión y Referer
     const resPost = await fetch(TRACKING_ENGINE_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded',
-        'User-Agent': 'Mozilla/5.0 (compatible; CGL-Tracker/1.0)',
+        'User-Agent':
+          'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Origin: 'https://everest.cargotrack.net',
+        Referer: TRACKING_ENGINE_URL,
+        ...(cookieHeader ? { Cookie: cookieHeader } : {}),
       },
       body: formBody.toString(),
       cache: 'no-store',
@@ -53,13 +113,16 @@ async function consultarGuiaEnMotor(guia: string): Promise<'Entregado' | 'No ent
       return 'Entregado';
     }
 
-    // Respaldo por GET en caso de que el motor responda por query string
+    // 3. Respaldo por GET con cookie y Referer
     const resGet = await fetch(
       `${TRACKING_ENGINE_URL}?track=${encodeURIComponent(guia)}`,
       {
         method: 'GET',
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; CGL-Tracker/1.0)',
+          'User-Agent':
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+          Referer: TRACKING_ENGINE_URL,
+          ...(cookieHeader ? { Cookie: cookieHeader } : {}),
         },
         cache: 'no-store',
       }
