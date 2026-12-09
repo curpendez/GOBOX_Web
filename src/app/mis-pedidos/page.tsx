@@ -22,6 +22,7 @@ import {
   RefreshCw,
   CheckCircle2,
   PackageCheck,
+  Scale,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
@@ -32,6 +33,7 @@ interface PedidoItem {
   id: string;
   codigo_guia: string;
   descripcion: string;
+  libras: number | null;
   transportista: string;
   pais_origen: string;
   tipo_envio: string;
@@ -66,7 +68,6 @@ export default function MisPedidosPage() {
 
   const escanearEstadosEnTiempoReal = useCallback(
     async (listaPedidos: PedidoItem[]) => {
-      // Solo escanear los que aún no están en 'Recibido' ni 'Entregado'
       const pendientes = listaPedidos.filter(
         (p) => p.estado !== 'Recibido' && p.estado !== 'Entregado'
       );
@@ -111,7 +112,7 @@ export default function MisPedidosPage() {
           );
         }
       } catch {
-        // Silencioso si hay caída temporal de red
+        // Silencioso
       } finally {
         setEscaneandoEnVivo(false);
       }
@@ -126,7 +127,7 @@ export default function MisPedidosPage() {
       const { data, error } = await supabase
         .from('trackings')
         .select(
-          'id, codigo_guia, descripcion, transportista, pais_origen, tipo_envio, registrado_por, estado, created_at'
+          'id, codigo_guia, descripcion, libras, transportista, pais_origen, tipo_envio, registrado_por, estado, created_at'
         )
         .eq('user_id', usuario.id)
         .order('created_at', { ascending: false });
@@ -134,6 +135,7 @@ export default function MisPedidosPage() {
       if (!error && data) {
         const normalizados: PedidoItem[] = data.map((row) => ({
           ...row,
+          libras: row.libras !== null && row.libras !== undefined ? Number(row.libras) : null,
           estado:
             row.estado === 'Entregado' || row.estado === 'Recibido'
               ? row.estado
@@ -287,6 +289,11 @@ export default function MisPedidosPage() {
     );
   });
 
+  const totalLibrasFiltradas = pedidosFiltrados.reduce(
+    (acc, p) => acc + (p.libras ?? 0),
+    0
+  );
+
   const renderInsigniaEstado = (estado: EstadoPedido) => {
     if (estado === 'Recibido') {
       return (
@@ -316,14 +323,14 @@ export default function MisPedidosPage() {
       {/* Cabecera */}
       <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-red-600">
               Registro de Paquetes
             </p>
             {escaneandoEnVivo && (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-blue-50 text-[#071d54] px-2.5 py-0.5 rounded-full">
                 <RefreshCw className="w-3 h-3 animate-spin text-red-600" />
-                Escaneando trackings en tiempo real...
+                Escaneando trackings...
               </span>
             )}
           </div>
@@ -336,8 +343,10 @@ export default function MisPedidosPage() {
             <span className="font-mono font-bold text-[#071d54]">
               {usuario.codigo_cliente}
             </span>{' '}
-            • Los estados <span className="font-bold">No entregado</span> y{' '}
-            <span className="font-bold">Entregado</span> se actualizan automáticamente según el rastreador.
+            • Peso acumulado listado:{' '}
+            <span className="font-mono font-bold text-[#071d54]">
+              {totalLibrasFiltradas.toFixed(2)} lb
+            </span>
           </p>
         </div>
 
@@ -488,8 +497,9 @@ export default function MisPedidosPage() {
             <div className="col-span-3">Tracking / Contenido</div>
             <div className="col-span-2">Plataforma</div>
             <div className="col-span-2">Origen / Vía</div>
+            <div className="col-span-1">Libras</div>
             <div className="col-span-2">Estado</div>
-            <div className="col-span-3 text-right">Acciones</div>
+            <div className="col-span-2 text-right">Acciones</div>
           </div>
 
           {pedidosFiltrados.map((pkg) => {
@@ -547,13 +557,20 @@ export default function MisPedidosPage() {
                     </span>
                   </div>
 
+                  {/* Libras */}
+                  <div className="lg:col-span-1">
+                    <span className="font-mono text-xs font-bold text-[#071d54]">
+                      {pkg.libras !== null ? `${pkg.libras} lb` : '—'}
+                    </span>
+                  </div>
+
                   {/* Condición: Estado */}
                   <div className="lg:col-span-2">
                     {renderInsigniaEstado(pkg.estado)}
                   </div>
 
-                  {/* Acciones: Marcar Recibido + Rastrear + Eliminar */}
-                  <div className="lg:col-span-3 flex flex-wrap items-center lg:justify-end gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                  {/* Acciones */}
+                  <div className="lg:col-span-2 flex flex-wrap items-center lg:justify-end gap-1.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                     {pkg.estado !== 'Recibido' && (
                       <button
                         type="button"
@@ -570,7 +587,7 @@ export default function MisPedidosPage() {
                     <button
                       type="button"
                       onClick={(e) => abrirRastreoAutomatico(e, pkg.codigo_guia)}
-                      className="inline-flex items-center gap-1.5 bg-[#071d54] hover:bg-red-600 text-white text-xs font-bold px-3 py-2 rounded-xl transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 bg-[#071d54] hover:bg-red-600 text-white text-xs font-bold px-3 py-2 rounded-xl transition-colors cursor-pointer"
                     >
                       <Search className="w-3.5 h-3.5" />
                       <span>Rastrear</span>
@@ -603,7 +620,7 @@ export default function MisPedidosPage() {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                       <div className="bg-white p-3 rounded-xl border border-slate-200">
                         <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
                           <ShoppingBag className="w-3 h-3 text-red-600" />
@@ -626,8 +643,18 @@ export default function MisPedidosPage() {
 
                       <div className="bg-white p-3 rounded-xl border border-slate-200">
                         <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
+                          <Scale className="w-3 h-3 text-red-600" />
+                          Peso Registrado
+                        </p>
+                        <p className="font-mono font-bold text-[#071d54] mt-1">
+                          {pkg.libras !== null ? `${pkg.libras} libras` : 'Pendiente de pesaje'}
+                        </p>
+                      </div>
+
+                      <div className="bg-white p-3 rounded-xl border border-slate-200">
+                        <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold flex items-center gap-1">
                           <Clock className="w-3 h-3 text-red-600" />
-                          Fecha y Hora de Registro
+                          Fecha y Hora
                         </p>
                         <p className="font-mono font-bold text-[#071d54] mt-1">
                           {new Date(pkg.created_at).toLocaleString('es-NI', {

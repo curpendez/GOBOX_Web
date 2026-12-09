@@ -29,6 +29,7 @@ interface TrackingAdminRow {
   user_id: string;
   codigo_guia: string;
   descripcion: string;
+  libras?: number | null;
   transportista: string;
   pais_origen?: string;
   tipo_envio: string;
@@ -64,6 +65,7 @@ export default function AdminBaseDatosPage() {
       setTrackings(
         resTrackings.data.map((t) => ({
           ...t,
+          libras: t.libras !== null && t.libras !== undefined ? Number(t.libras) : null,
           estado:
             t.estado === 'Entregado' || t.estado === 'Recibido'
               ? t.estado
@@ -142,6 +144,26 @@ export default function AdminBaseDatosPage() {
       setTrackings((prev) =>
         prev.map((item) =>
           item.id === trackingId ? { ...item, estado: nuevoEstado } : item
+        )
+      );
+    }
+  };
+
+  const actualizarLibrasPedido = async (trackingId: string, valorStr: string) => {
+    const num =
+      valorStr.trim() !== '' && !Number.isNaN(Number(valorStr))
+        ? Number(parseFloat(valorStr).toFixed(2))
+        : null;
+
+    const { error } = await supabase
+      .from('trackings')
+      .update({ libras: num })
+      .eq('id', trackingId);
+
+    if (!error) {
+      setTrackings((prev) =>
+        prev.map((item) =>
+          item.id === trackingId ? { ...item, libras: num } : item
         )
       );
     }
@@ -291,6 +313,7 @@ export default function AdminBaseDatosPage() {
                 <th className="py-3.5 px-4 font-bold">Cliente / Código</th>
                 <th className="py-3.5 px-4 font-bold">Guía y Descripción</th>
                 <th className="py-3.5 px-4 font-bold">Plataforma / Origen</th>
+                <th className="py-3.5 px-4 font-bold">Libras (lb)</th>
                 <th className="py-3.5 px-4 font-bold">Registrado por</th>
                 <th className="py-3.5 px-4 font-bold">Estado</th>
               </tr>
@@ -298,7 +321,7 @@ export default function AdminBaseDatosPage() {
             <tbody className="divide-y divide-slate-200 text-xs">
               {trackingsFiltrados.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-500">
+                  <td colSpan={6} className="py-10 text-center text-slate-500">
                     Sin registros coincidentes.
                   </td>
                 </tr>
@@ -328,6 +351,19 @@ export default function AdminBaseDatosPage() {
                         <span className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
                           {item.pais_origen || 'Estados Unidos'} • {item.tipo_envio}
                         </span>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          defaultValue={item.libras ?? ''}
+                          onBlur={(e) => actualizarLibrasPedido(item.id, e.target.value)}
+                          placeholder="0.00"
+                          className="font-mono w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-[#071d54] focus:outline-none focus:border-[#071d54]"
+                          title="Editar libras y salir del campo para guardar"
+                        />
                       </td>
 
                       <td className="py-3.5 px-4">
