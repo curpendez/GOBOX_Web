@@ -34,6 +34,7 @@ interface PaqueteRecienGuardado {
   transportista: string;
   pais_origen: string;
   tipo_envio: string;
+  estado: 'No entregado' | 'Entregado';
 }
 
 const PLATAFORMAS = [
@@ -135,6 +136,24 @@ export default function RegistrarPaquetePage() {
     setGuardando(true);
     setAvisoAdmin('');
 
+    // Escanear en tiempo real si ya figura como Entregado antes de guardar
+    let estadoInicial: 'No entregado' | 'Entregado' = 'No entregado';
+    try {
+      const scanRes = await fetch('/api/rastrear-estado', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ guias: [guiaLimpia] }),
+      });
+      if (scanRes.ok) {
+        const scanData = await scanRes.json();
+        if (scanData?.resultados?.[guiaLimpia] === 'Entregado') {
+          estadoInicial = 'Entregado';
+        }
+      }
+    } catch {
+      estadoInicial = 'No entregado';
+    }
+
     const { error } = await supabase.from('trackings').insert({
       user_id: userIdDestino,
       codigo_guia: guiaLimpia,
@@ -143,7 +162,7 @@ export default function RegistrarPaquetePage() {
       pais_origen: paisOrigen,
       tipo_envio: tipoEnvio,
       registrado_por: registradoPorValor,
-      estado: 'Pre-alertado',
+      estado: estadoInicial,
     });
 
     if (error) {
@@ -156,6 +175,7 @@ export default function RegistrarPaquetePage() {
           transportista: plataformaFinal,
           pais_origen: paisOrigen,
           tipo_envio: tipoEnvio,
+          estado: estadoInicial,
         },
         ...prev,
       ]);
@@ -166,7 +186,7 @@ export default function RegistrarPaquetePage() {
 
       if (esAdminParaCliente) {
         setAvisoAdmin(
-          `Paquete ${guiaLimpia} asignado a ${clienteSeleccionado!.nombre} (${clienteSeleccionado!.codigo_cliente}).`
+          `Paquete ${guiaLimpia} (${estadoInicial}) asignado a ${clienteSeleccionado!.nombre} (${clienteSeleccionado!.codigo_cliente}).`
         );
         setClienteSeleccionado(null);
         setBusquedaCodigo('');
@@ -215,7 +235,7 @@ export default function RegistrarPaquetePage() {
       <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-red-600">
-            Pre-alerta de Envíos
+            Registro de Envíos
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#071d54] mt-1 flex items-center gap-2.5">
             <PlusCircle className="w-7 h-7 text-[#071d54]" />
@@ -465,7 +485,7 @@ export default function RegistrarPaquetePage() {
               disabled={guardando}
               className="bg-[#071d54] hover:bg-red-600 disabled:opacity-60 text-white font-bold text-xs uppercase tracking-[0.14em] py-3.5 px-7 rounded-xl transition-colors cursor-pointer"
             >
-              {guardando ? 'Guardando paquete...' : 'Guardar Paquete'}
+              {guardando ? 'Escaneando y guardando...' : 'Guardar Paquete'}
             </button>
           </div>
         </form>
@@ -495,6 +515,15 @@ export default function RegistrarPaquetePage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono font-bold text-sm text-[#071d54]">
                       {item.codigo_guia}
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                        item.estado === 'Entregado'
+                          ? 'bg-blue-50 text-[#071d54] border border-[#071d54]/30'
+                          : 'bg-red-50 text-red-700 border border-red-200'
+                      }`}
+                    >
+                      {item.estado}
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold bg-blue-50 text-[#071d54] px-2.5 py-0.5 rounded-full">
                       <Globe className="w-3 h-3 text-red-600" />

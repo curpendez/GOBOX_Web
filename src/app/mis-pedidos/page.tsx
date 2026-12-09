@@ -16,13 +16,17 @@ import {
   ChevronUp,
   Filter,
   RotateCcw,
-  Calendar,
   ShoppingBag,
   Clock,
   User,
+  RefreshCw,
+  CheckCircle2,
+  PackageCheck,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { supabase } from '@/lib/supabase';
+
+export type EstadoPedido = 'No entregado' | 'Entregado' | 'Recibido';
 
 interface PedidoItem {
   id: string;
@@ -32,7 +36,7 @@ interface PedidoItem {
   pais_origen: string;
   tipo_envio: string;
   registrado_por: string;
-  estado: string;
+  estado: EstadoPedido;
   created_at: string;
 }
 
@@ -42,57 +46,150 @@ export default function MisPedidosPage() {
   const { usuario, cargando } = useAuth();
   const [pedidos, setPedidos] = useState<PedidoItem[]>([]);
   const [cargandoLista, setCargandoLista] = useState(false);
+  const [escaneandoEnVivo, setEscaneandoEnVivo] = useState(false);
+  const [actualizandoRecibidoId, setActualizandoRecibidoId] = useState<string | null>(null);
 
   // Filtros
   const [busqueda, setBusqueda] = useState('');
   const [filtroPlataforma, setFiltroPlataforma] = useState('Todas');
   const [filtroModalidad, setFiltroModalidad] = useState('Todas');
   const [filtroOrigen, setFiltroOrigen] = useState('Todos');
+  const [filtroEstado, setFiltroEstado] = useState('Todos');
   const [filtroFecha, setFiltroFecha] = useState('');
 
-  // Fila expandida para ver información adicional
+  // Fila expandida
   const [pedidoExpandidoId, setPedidoExpandidoId] = useState<string | null>(null);
 
   // Modal de rastreo automático
   const [guiaRastreando, setGuiaRastreando] = useState<string | null>(null);
   const autoFormRef = useRef<HTMLFormElement>(null);
 
-  const cargarPedidos = useCallback(async () => {
-    if (!usuario?.id) return;
-    setCargandoLista(true);
-    const { data, error } = await supabase
-      .from('trackings')
-      .select(
-        'id, codigo_guia, descripcion, transportista, pais_origen, tipo_envio, registrado_por, estado, created_at'
-      )
-      .eq('user_id', usuario.id)
-      .order('created_at', { ascending: false });
+  const escanearEstadosEnTiempoReal = useCallback(
+    async (listaPedidos: PedidoItem[]) => {
+      // Solo escanear los que aún no están en 'Recibido' ni 'Entregado'
+      const pendientes = listaPedidos.filter(
+        (p) => p.estado !== 'Recibido' && p.estado !== 'Entregado'
+      );
 
-    if (!error && data) {
-      setPedidos(data);
-    }
-    setCargandoLista(false);
-  }, [usuario?.id]);
+      if (pendientes.length === 0) return;
+
+      setEscaneandoEnVivo(true);
+      try {
+        const res = await fetch('/api/rastrear-estado', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            guias: pendientes.map((p) => p.codigo_guia),
+          }),
+        });
+
+        if (!res.ok) return;
+        const data = await res.json();
+        const resultados: Record<string, 'Entregado' | 'No entregado'> =
+          data.resultados || {};
+
+        const idsAEntregado: string[] = [];
+        for (const pkg of pendientes) {
+          const nuevo = resultados[pkg.codigo_guia.toUpperCase()];
+          if (nuevo === 'Entregado') {
+            idsAEntregado.push(pkg.id);
+          }
+        }
+
+        if (idsAEntregado.length > 0) {
+          await supabase
+            .from('trackings')
+            .update({ estado: 'Entregado' })
+            .in('id', idsAEntregado);
+
+          setPedidos((prev) =>
+            prev.map((item) =>
+              idsAEntregado.includes(item.id)
+                ? { ...item, estado: 'Entregado' }
+                : item
+            )
+          );
+        }
+      } catch {
+        // Silencioso si hay caída temporal de red
+      } finally {
+        setEscaneandoEnVivo(false);
+      }
+    },
+    []
+  );
+
+  const cargarPedidos = useCallback(
+    async (ejecutarEscaneo = true) => {
+      if (!usuario?.id) return;
+      setCargandoLista(true);
+      const { data, error } = await supabase
+        .from('trackings')
+        .select(
+          'id, codigo_guia, descripcion, transportista, pais_origen, tipo_envio, registrado_por, estado, created_at'
+        )
+        .eq('user_id', usuario.id)
+        .order('created_at', { ascending: false });
+
+      if (!error && data) {
+        const normalizados: PedidoItem[] = data.map((row) => ({
+          ...row,
+          estado:
+            row.estado === 'Entregado' || row.estado === 'Recibido'
+              ? row.estado
+              : 'No entregado',
+        }));
+        setPedidos(normalizados);
+        setCargandoLista(false);
+
+        if (ejecutarEscaneo) {
+          await escanearEstadosEnTiempoReal(normalizados);
+        }
+      } else {
+        setCargandoLista(false);
+      }
+    },
+    [usuario?.id, escanearEstadosEnTiempoReal]
+  );
 
   useEffect(() => {
     if (usuario?.id) {
-      cargarPedidos();
+      cargarPedidos(true);
     }
   }, [usuario?.id, cargarPedidos]);
 
-  // Envía el formulario POST automáticamente al iframe en cuanto se abre el modal
   useEffect(() => {
     if (guiaRastreando && autoFormRef.current) {
       autoFormRef.current.submit();
     }
   }, [guiaRastreando]);
 
+  const marcarComoRecibido = async (e: React.MouseEvent, id: string) => {
+    e.stopPropagation();
+    setActualizandoRecibidoId(id);
+    const { error } = await supabase
+      .from('trackings')
+      .update({ estado: 'Recibido' })
+      .eq('id', id);
+
+    if (!error) {
+      setPedidos((prev) =>
+        prev.map((item) =>
+          item.id === id ? { ...item, estado: 'Recibido' } : item
+        )
+      );
+    } else {
+      alert(`No se pudo actualizar a Recibido: ${error.message}`);
+    }
+    setActualizandoRecibidoId(null);
+  };
+
   const eliminarPedido = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     const { error } = await supabase.from('trackings').delete().eq('id', id);
     if (!error) {
       if (pedidoExpandidoId === id) setPedidoExpandidoId(null);
-      await cargarPedidos();
+      await cargarPedidos(false);
     }
   };
 
@@ -106,6 +203,7 @@ export default function MisPedidosPage() {
     setFiltroPlataforma('Todas');
     setFiltroModalidad('Todas');
     setFiltroOrigen('Todos');
+    setFiltroEstado('Todos');
     setFiltroFecha('');
   };
 
@@ -143,7 +241,6 @@ export default function MisPedidosPage() {
     );
   }
 
-  // Obtener plataformas únicas dinámicamente de los pedidos del usuario
   const plataformasDisponibles = Array.from(
     new Set(pedidos.map((p) => p.transportista).filter(Boolean))
   ).sort();
@@ -153,6 +250,7 @@ export default function MisPedidosPage() {
     filtroPlataforma !== 'Todas' ||
     filtroModalidad !== 'Todas' ||
     filtroOrigen !== 'Todos' ||
+    filtroEstado !== 'Todos' ||
     filtroFecha !== '';
 
   const pedidosFiltrados = pedidos.filter((p) => {
@@ -173,7 +271,10 @@ export default function MisPedidosPage() {
     const coincideOrigen =
       filtroOrigen === 'Todos' || origenReal === filtroOrigen;
 
-    const fechaRegistroISO = new Date(p.created_at).toLocaleDateString('en-CA'); // YYYY-MM-DD
+    const coincideEstado =
+      filtroEstado === 'Todos' || p.estado === filtroEstado;
+
+    const fechaRegistroISO = new Date(p.created_at).toLocaleDateString('en-CA');
     const coincideFecha = !filtroFecha || fechaRegistroISO === filtroFecha;
 
     return (
@@ -181,18 +282,51 @@ export default function MisPedidosPage() {
       coincidePlataforma &&
       coincideModalidad &&
       coincideOrigen &&
+      coincideEstado &&
       coincideFecha
     );
   });
 
+  const renderInsigniaEstado = (estado: EstadoPedido) => {
+    if (estado === 'Recibido') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#071d54] text-white">
+          <PackageCheck className="w-3 h-3 text-red-400" />
+          Recibido
+        </span>
+      );
+    }
+    if (estado === 'Entregado') {
+      return (
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-[#071d54] border border-[#071d54]/30">
+          <CheckCircle2 className="w-3 h-3 text-[#071d54]" />
+          Entregado
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-red-50 text-red-700 border border-red-200">
+        No entregado
+      </span>
+    );
+  };
+
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-6">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-6">
       {/* Cabecera */}
       <div className="bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 border-l-4 border-l-red-600 shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-red-600">
-            Registro de Paquetes
-          </p>
+          <div className="flex items-center gap-2.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-red-600">
+              Registro de Paquetes
+            </p>
+            {escaneandoEnVivo && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold bg-blue-50 text-[#071d54] px-2.5 py-0.5 rounded-full">
+                <RefreshCw className="w-3 h-3 animate-spin text-red-600" />
+                Escaneando trackings en tiempo real...
+              </span>
+            )}
+          </div>
           <h1 className="font-serif text-3xl sm:text-4xl font-bold text-[#071d54] mt-1 flex items-center gap-2.5">
             <Package className="w-7 h-7 text-[#071d54]" />
             Mis Pedidos ({pedidosFiltrados.length})
@@ -202,17 +336,30 @@ export default function MisPedidosPage() {
             <span className="font-mono font-bold text-[#071d54]">
               {usuario.codigo_cliente}
             </span>{' '}
-            • Haz clic en cualquier pedido para ver su ficha completa
+            • Los estados <span className="font-bold">No entregado</span> y{' '}
+            <span className="font-bold">Entregado</span> se actualizan automáticamente según el rastreador.
           </p>
         </div>
 
-        <Link
-          href="/registrar-pedidos"
-          className="inline-flex items-center gap-2 bg-[#071d54] hover:bg-red-600 text-white text-xs font-bold px-5 py-3 rounded-xl transition-colors"
-        >
-          <PlusCircle className="w-4 h-4" />
-          <span>Registrar paquete</span>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => escanearEstadosEnTiempoReal(pedidos)}
+            disabled={escaneandoEnVivo}
+            className="inline-flex items-center gap-2 border border-slate-300 bg-white hover:border-[#071d54] text-[#071d54] text-xs font-bold px-4 py-3 rounded-xl transition cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${escaneandoEnVivo ? 'animate-spin text-red-600' : ''}`} />
+            <span>Actualizar estados</span>
+          </button>
+
+          <Link
+            href="/registrar-pedidos"
+            className="inline-flex items-center gap-2 bg-[#071d54] hover:bg-red-600 text-white text-xs font-bold px-5 py-3 rounded-xl transition-colors"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Registrar paquete</span>
+          </Link>
+        </div>
       </div>
 
       {/* Barra de Filtros */}
@@ -235,9 +382,8 @@ export default function MisPedidosPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {/* Buscador por texto */}
-          <div className="relative lg:col-span-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -248,7 +394,17 @@ export default function MisPedidosPage() {
             />
           </div>
 
-          {/* Filtro Plataforma */}
+          <select
+            value={filtroEstado}
+            onChange={(e) => setFiltroEstado(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-[#071d54] bg-white focus:outline-none focus:border-[#071d54]"
+          >
+            <option value="Todos">Estado: Todos</option>
+            <option value="No entregado">No entregado</option>
+            <option value="Entregado">Entregado</option>
+            <option value="Recibido">Recibido</option>
+          </select>
+
           <select
             value={filtroPlataforma}
             onChange={(e) => setFiltroPlataforma(e.target.value)}
@@ -262,7 +418,6 @@ export default function MisPedidosPage() {
             ))}
           </select>
 
-          {/* Filtro Modalidad */}
           <select
             value={filtroModalidad}
             onChange={(e) => setFiltroModalidad(e.target.value)}
@@ -273,7 +428,6 @@ export default function MisPedidosPage() {
             <option value="Marítimo">Marítimo</option>
           </select>
 
-          {/* Filtro Origen */}
           <select
             value={filtroOrigen}
             onChange={(e) => setFiltroOrigen(e.target.value)}
@@ -284,7 +438,6 @@ export default function MisPedidosPage() {
             <option value="China">China</option>
           </select>
 
-          {/* Filtro Fecha */}
           <input
             type="date"
             value={filtroFecha}
@@ -331,13 +484,12 @@ export default function MisPedidosPage() {
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden divide-y divide-slate-200">
-          {/* Encabezado de Lista (Escritorio) */}
-          <div className="hidden md:grid md:grid-cols-12 gap-3 px-5 py-3 bg-[#071d54] text-white text-[10px] font-bold uppercase tracking-[0.15em]">
-            <div className="col-span-4">Tracking / Contenido</div>
+          <div className="hidden lg:grid lg:grid-cols-12 gap-3 px-5 py-3 bg-[#071d54] text-white text-[10px] font-bold uppercase tracking-[0.15em]">
+            <div className="col-span-3">Tracking / Contenido</div>
             <div className="col-span-2">Plataforma</div>
             <div className="col-span-2">Origen / Vía</div>
             <div className="col-span-2">Estado</div>
-            <div className="col-span-2 text-right">Acciones</div>
+            <div className="col-span-3 text-right">Acciones</div>
           </div>
 
           {pedidosFiltrados.map((pkg) => {
@@ -346,17 +498,14 @@ export default function MisPedidosPage() {
 
             return (
               <div key={pkg.id} className="transition-colors">
-                {/* Fila Principal (Clic para desplegar detalles) */}
                 <div
-                  onClick={() =>
-                    setPedidoExpandidoId(abierto ? null : pkg.id)
-                  }
-                  className={`px-5 py-4 cursor-pointer flex flex-col md:grid md:grid-cols-12 md:items-center gap-3 transition-colors ${
+                  onClick={() => setPedidoExpandidoId(abierto ? null : pkg.id)}
+                  className={`px-5 py-4 cursor-pointer flex flex-col lg:grid lg:grid-cols-12 lg:items-center gap-3 transition-colors ${
                     abierto ? 'bg-blue-50/50' : 'hover:bg-slate-50'
                   }`}
                 >
-                  {/* Columna 1: Tracking y descripción */}
-                  <div className="md:col-span-4 min-w-0">
+                  {/* Tracking y descripción */}
+                  <div className="lg:col-span-3 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-sm text-[#071d54] truncate">
                         {pkg.codigo_guia}
@@ -372,8 +521,8 @@ export default function MisPedidosPage() {
                     </p>
                   </div>
 
-                  {/* Columna 2: Plataforma y Fecha */}
-                  <div className="md:col-span-2">
+                  {/* Plataforma y Fecha */}
+                  <div className="lg:col-span-2">
                     <p className="text-xs font-bold text-slate-900">
                       {pkg.transportista}
                     </p>
@@ -382,8 +531,8 @@ export default function MisPedidosPage() {
                     </p>
                   </div>
 
-                  {/* Columna 3: Origen y Vía */}
-                  <div className="md:col-span-2 flex flex-wrap md:flex-col gap-1">
+                  {/* Origen y Vía */}
+                  <div className="lg:col-span-2 flex flex-wrap lg:flex-col gap-1">
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#071d54]">
                       <Globe className="w-3 h-3 text-red-600 shrink-0" />
                       {origenTexto}
@@ -398,25 +547,30 @@ export default function MisPedidosPage() {
                     </span>
                   </div>
 
-                  {/* Columna 4: Estado */}
-                  <div className="md:col-span-2">
-                    <span
-                      className={`inline-block text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                        pkg.estado === 'Entregado'
-                          ? 'bg-[#071d54] text-white'
-                          : 'bg-red-50 text-red-700 border border-red-200'
-                      }`}
-                    >
-                      {pkg.estado}
-                    </span>
+                  {/* Condición: Estado */}
+                  <div className="lg:col-span-2">
+                    {renderInsigniaEstado(pkg.estado)}
                   </div>
 
-                  {/* Columna 5: Botones Rastrear y Eliminar */}
-                  <div className="md:col-span-2 flex items-center md:justify-end gap-2 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100">
+                  {/* Acciones: Marcar Recibido + Rastrear + Eliminar */}
+                  <div className="lg:col-span-3 flex flex-wrap items-center lg:justify-end gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+                    {pkg.estado !== 'Recibido' && (
+                      <button
+                        type="button"
+                        disabled={actualizandoRecibidoId === pkg.id}
+                        onClick={(e) => marcarComoRecibido(e, pkg.id)}
+                        className="inline-flex items-center gap-1 border border-[#071d54] bg-white hover:bg-[#071d54] text-[#071d54] hover:text-white text-[11px] font-bold px-2.5 py-2 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+                        title="Confirmar que ya recibiste este paquete"
+                      >
+                        <PackageCheck className="w-3.5 h-3.5" />
+                        <span>Recibido</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={(e) => abrirRastreoAutomatico(e, pkg.codigo_guia)}
-                      className="inline-flex items-center gap-1.5 bg-[#071d54] hover:bg-red-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 bg-[#071d54] hover:bg-red-600 text-white text-xs font-bold px-3 py-2 rounded-xl transition-colors cursor-pointer"
                     >
                       <Search className="w-3.5 h-3.5" />
                       <span>Rastrear</span>
@@ -436,9 +590,18 @@ export default function MisPedidosPage() {
                 {/* Panel Desplegable con Información Adicional */}
                 {abierto && (
                   <div className="px-5 py-4 bg-slate-50/90 border-t border-slate-200 text-xs space-y-3">
-                    <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#071d54]">
-                      Detalle completo del pedido
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[11px] font-extrabold uppercase tracking-[0.16em] text-[#071d54]">
+                        Detalle completo del pedido
+                      </p>
+                      <span className="text-[11px] text-slate-500">
+                        {pkg.estado === 'Recibido'
+                          ? 'Confirmado como recibido.'
+                          : pkg.estado === 'Entregado'
+                          ? 'Detectado como entregado por el rastreador. Márcalo como "Recibido" cuando lo tengas en mano.'
+                          : 'Se escanea automáticamente para detectar cuando pase a Entregado.'}
+                      </span>
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div className="bg-white p-3 rounded-xl border border-slate-200">
@@ -495,14 +658,27 @@ export default function MisPedidosPage() {
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => abrirRastreoAutomatico(e, pkg.codigo_guia)}
-                        className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-[#071d54] text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors cursor-pointer"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                        <span>Consultar estado en vivo</span>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {pkg.estado !== 'Recibido' && (
+                          <button
+                            type="button"
+                            onClick={(e) => marcarComoRecibido(e, pkg.id)}
+                            className="inline-flex items-center gap-1.5 border border-[#071d54] bg-white hover:bg-[#071d54] text-[#071d54] hover:text-white text-xs font-bold px-3.5 py-2 rounded-xl transition-colors cursor-pointer"
+                          >
+                            <PackageCheck className="w-3.5 h-3.5" />
+                            <span>Confirmar Recibido</span>
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={(e) => abrirRastreoAutomatico(e, pkg.codigo_guia)}
+                          className="inline-flex items-center gap-1.5 bg-red-600 hover:bg-[#071d54] text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors cursor-pointer"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                          <span>Consultar estado en vivo</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -512,7 +688,7 @@ export default function MisPedidosPage() {
         </div>
       )}
 
-      {/* Modal de Rastreo 100% Automático (envía el código directo al motor sin pegar) */}
+      {/* Modal de Rastreo 100% Automático */}
       {guiaRastreando && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-2xl rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
@@ -534,7 +710,6 @@ export default function MisPedidosPage() {
               </button>
             </div>
 
-            {/* Formulario oculto que envía automáticamente el tracking al iframe */}
             <form
               ref={autoFormRef}
               action={TRACKING_ENGINE_URL}
