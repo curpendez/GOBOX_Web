@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   UserCheck,
@@ -64,7 +64,7 @@ export default function RegistrarPaquetePage() {
 
   const [recienGuardados, setRecienGuardados] = useState<PaqueteRecienGuardado[]>([]);
   const [guiaRastreando, setGuiaRastreando] = useState<string | null>(null);
-  const [copiado, setCopiado] = useState(false);
+  const autoFormRef = useRef<HTMLFormElement>(null);
 
   const [modoRegistroAdmin, setModoRegistroAdmin] = useState<'propio' | 'cliente'>('propio');
   const [busquedaCodigo, setBusquedaCodigo] = useState('');
@@ -102,13 +102,11 @@ export default function RegistrarPaquetePage() {
     return () => clearTimeout(timer);
   }, [busquedaCodigo, usuario?.rol, modoRegistroAdmin]);
 
-  const abrirRastreoRapido = (guia: string) => {
-    setGuiaRastreando(guia);
-    setCopiado(false);
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(guia).then(() => setCopiado(true)).catch(() => {});
+  useEffect(() => {
+    if (guiaRastreando && autoFormRef.current) {
+      autoFormRef.current.submit();
     }
-  };
+  }, [guiaRastreando]);
 
   const manejarGuardarPaquete = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -518,7 +516,7 @@ export default function RegistrarPaquetePage() {
 
                 <button
                   type="button"
-                  onClick={() => abrirRastreoRapido(item.codigo_guia)}
+                  onClick={() => setGuiaRastreando(item.codigo_guia)}
                   className="inline-flex items-center gap-1.5 bg-[#071d54] hover:bg-red-600 text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors cursor-pointer"
                 >
                   <Search className="w-3.5 h-3.5" />
@@ -536,15 +534,10 @@ export default function RegistrarPaquetePage() {
             <div className="bg-[#071d54] border-b-2 border-red-600 text-white px-5 py-4 flex items-center justify-between">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.2em] text-blue-200">
-                  Consulta Rápida de Guía
+                  Rastreo Automático en Tiempo Real
                 </p>
                 <p className="font-mono text-sm font-bold tracking-wider">
-                  {guiaRastreando}{' '}
-                  {copiado && (
-                    <span className="ml-2 text-[10px] bg-red-600 text-white px-2 py-0.5 rounded font-sans">
-                      Copiado al portapapeles
-                    </span>
-                  )}
+                  Guía: {guiaRastreando}
                 </p>
               </div>
               <button
@@ -556,15 +549,26 @@ export default function RegistrarPaquetePage() {
               </button>
             </div>
 
-            <div className="p-4 bg-slate-50 text-xs text-slate-600 border-b border-slate-200">
-              El código <span className="font-mono font-bold text-[#071d54]">{guiaRastreando}</span> ya fue copiado. Pégalo en el buscador inferior para ver su estado en vivo:
-            </div>
+            <form
+              ref={autoFormRef}
+              action={TRACKING_ENGINE_URL}
+              method="POST"
+              target="iframeRastreoRegistro"
+              className="hidden"
+            >
+              <input type="hidden" name="track" value={guiaRastreando} />
+              <input type="hidden" name="tracking" value={guiaRastreando} />
+              <input type="hidden" name="guia" value={guiaRastreando} />
+            </form>
 
-            <div className="w-full h-[380px] overflow-hidden bg-white">
+            <div className="w-full h-[420px] overflow-hidden bg-white">
               <iframe
-                src={TRACKING_ENGINE_URL}
+                name="iframeRastreoRegistro"
+                src={`${TRACKING_ENGINE_URL}?track=${encodeURIComponent(
+                  guiaRastreando
+                )}`}
                 title={`Rastreo ${guiaRastreando}`}
-                className="w-full h-[440px] -mt-[62px] border-0 bg-white"
+                className="w-full h-[480px] -mt-[62px] border-0 bg-white"
               />
             </div>
           </div>
